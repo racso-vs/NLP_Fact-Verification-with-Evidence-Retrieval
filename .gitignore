@@ -1,0 +1,18 @@
+# Data (large, re-downloadable with data/scripts/download.sh)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# Models and caches
+models/checkpoints/
+*.pt
+*.safetensors
+.cache/
+.DS_Store
