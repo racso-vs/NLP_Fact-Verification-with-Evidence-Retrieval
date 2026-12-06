@@ -1,2 +1,6 @@
 datasets
 tqdm
+pandas
+matplotlib
+pytest
+ipykernel

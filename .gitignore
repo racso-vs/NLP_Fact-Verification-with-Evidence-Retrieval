@@ -1,8 +1,11 @@
 # Data (large, re-downloadable with data/scripts/download.sh)
 data/raw/*
 data/processed/*
-!data/raw/.gitkeep
 !data/processed/.gitkeep
+!data/processed/*/
+data/processed/*/*
+!data/processed/*/splits.json
+!data/raw/.gitkeep
 
 # Python
 __pycache__/
