@@ -139,20 +139,20 @@ Raw file: `data/raw/climate_fever/climate_fever.jsonl` (1,535 claims, all in one
 Fields: `claim`, `claim_id`, `claim_label` (integer), `evidences` (list with an evidence
 sentence, its Wikipedia article and its own label).
 
-- [ ] **Confirm the label mapping** in the dataset card on Hugging Face
+- [x] **Confirm the label mapping** in the dataset card on Hugging Face
       (`tdiggelm/climate_fever`). The counts are 654 / 253 / 474 / 154 for labels 0 / 1 / 2 / 3.
       Example claims in the file are consistent with 0 = SUPPORTS, 1 = REFUTES,
       2 = NOT_ENOUGH_INFO, 3 = DISPUTED, but check the card.
-- [ ] **`DISPUTED` claims** (154): exclude them from the main 3-class evaluation, keep them in
+- [x] **`DISPUTED` claims** (154): exclude them from the main 3-class evaluation, keep them in
       a separate file for the error analysis. Document this choice.
-- [ ] **No separate corpus exists.** Build one from the evidence sentences of all claims
+- [x] **No separate corpus exists.** Build one from the evidence sentences of all claims
       (deduplicated, one passage per `evidence_id`, keep the article title). Retrieval is therefore easier than on the full
       Wikipedia: **note this limitation for the report.**
-- [ ] Splits: no official split, so create ours: 80 / 10 / 10 (train / validation / test),
+- [x] Splits: no official split, so create ours: 80 / 10 / 10 (train / validation / test),
       stratified by label, seed 42. Check for duplicate claims across splits.
-- [ ] Gold evidence for a claim: the evidence sentences whose own label is `SUPPORTS` or
+- [x] Gold evidence for a claim: the evidence sentences whose own label is `SUPPORTS` or
       `REFUTES`.
-- [ ] Write `corpus.jsonl` and the three claim files in the shared format.
+- [x] Write `corpus.jsonl` and the three claim files in the shared format.
 
 ### 2.3 Shared deliverables (both)
 

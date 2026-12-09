@@ -90,17 +90,24 @@ separately**, so that we can tell where a failure really comes from.
 git clone <your-repo-url>
 cd <your-repo-name>
 
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-
-pip install -r requirements.txt
-
-# Download and preprocess the datasets
-bash data/scripts/download.sh
-python -m src.preprocessing --config configs/config.yaml
+make install       # creates .venv and installs requirements.txt
+make data          # downloads both datasets into data/raw/
+make preprocess    # builds data/processed/ (unified format, fixed splits)
+make test          # runs the unit tests
 ```
 
-All random seeds are fixed in `configs/config.yaml` for reproducibility.
+`make help` lists every command. Without `make`, the same steps are:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+bash data/scripts/download.sh
+python -m src.preprocessing
+pytest -q
+```
+
+The random seed (42) is fixed in `src/preprocessing.py`, so the splits are always the same.
 
 ---
 
@@ -114,9 +121,26 @@ complementary domains and for their size, which fits our hardware budget.
 | **SciFact** | Scientific claims | Abstracts of research papers | `SUPPORTS` / `REFUTES` / no evidence |
 | **Climate-FEVER** | Climate-change claims | Wikipedia sentences | `SUPPORTS` / `REFUTES` / `NOT_ENOUGH_INFO` / `DISPUTED` |
 
-> Exact sizes, split definitions and class distributions are filled in by
-> `notebooks/exploration.ipynb` once the data is downloaded, and are reported in the
-> technical report.
+**SciFact.** _Numbers to be added (see `notebooks/exploration.ipynb`)._
+
+**Climate-FEVER.** The dataset has 1,535 claims in a single split, each with 5 evidence
+sentences taken from Wikipedia. We removed the 154 `DISPUTED` claims (kept in
+`claims_disputed.jsonl` for the error analysis) and one claim that appears twice with two
+different ids, so 1,380 claims are left. Since there is no official split, we made our own
+(80 / 10 / 10, stratified by label, seed 42):
+
+| Split | Claims | `SUPPORTS` | `REFUTES` | `NOT_ENOUGH_INFO` |
+|---|---|---|---|---|
+| train | 1,103 | 522 | 202 | 379 |
+| val | 140 | 66 | 26 | 48 |
+| test | 137 | 65 | 25 | 47 |
+
+- Classes are unbalanced: about 47% `SUPPORTS`, 34% `NOT_ENOUGH_INFO` and 18% `REFUTES`.
+- Claims are short (median 19 words). A `SUPPORTS` / `REFUTES` claim has between 1 and 5
+  gold evidence sentences (2.5 on average), and 270 of them have only one.
+- There is no separate corpus, so ours is made of the 5,240 unique evidence sentences
+  (from 1,344 Wikipedia articles, median 25 words). This makes retrieval much easier than
+  on the full Wikipedia, which is a limitation we discuss in the report.
 
 **Preprocessing**
 
