@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import random
 import sys
+import unicodedata
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Iterable, TypedDict
@@ -194,6 +195,29 @@ def build_scifact(
     raise NotImplementedError("build_scifact: to be implemented (Oscar)")
 
 
+# Label codes of the Hugging Face version (``tdiggelm/climate_fever``): the dataset card
+# gives claim_label names [SUPPORTS, REFUTES, NOT_ENOUGH_INFO, DISPUTED] and evidence_label
+# names [SUPPORTS, REFUTES, NOT_ENOUGH_INFO]. Confirmed on the data: 654 / 253 / 474 / 154
+# claims for 0 / 1 / 2 / 3, and the original file on GitHub uses the same names as strings.
+CF_CLAIM_LABELS = ("SUPPORTS", "REFUTES", "NOT_ENOUGH_INFO", "DISPUTED")
+CF_EVIDENCE_LABELS = ("SUPPORTS", "REFUTES", "NOT_ENOUGH_INFO")
+
+
+def normalize_text(text: str) -> str:
+    """Unicode NFC and single spaces (the sentence itself is not changed otherwise)."""
+    return " ".join(unicodedata.normalize("NFC", text).split())
+
+
+def _cf_label(value: int | str, names: tuple[str, ...]) -> str:
+    """Climate-FEVER label as a string. Accepts the integer codes of the Hugging Face
+    version and the string labels of the original GitHub file."""
+    if isinstance(value, str):
+        if value not in names:
+            raise ValueError(f"unknown Climate-FEVER label {value!r}")
+        return value
+    return names[value]
+
+
 def build_climate_fever(
     raw_dir: Path = RAW_DIR / "climate_fever",
     out_dir: Path = PROCESSED_DIR / "climate_fever",
@@ -209,7 +233,7 @@ def build_climate_fever(
     Label codes seen in the data: 0 = SUPPORTS, 1 = REFUTES, 2 = NOT_ENOUGH_INFO,
     3 = DISPUTED (check against the dataset card on Hugging Face).
 
-    TODO:
+    Steps:
       1. Build the corpus from the evidence sentences: one passage per unique ``evidence_id``
          (``doc_id`` = evidence_id, ``title`` = article, ``sentences`` = [text]). Deduplicate.
       2. Gold evidence of a claim = its evidences whose own ``evidence_label`` is SUPPORTS or
@@ -221,10 +245,88 @@ def build_climate_fever(
       5. Splits 80/10/10 with ``stratified_split``, then ``check_no_leak``.
       6. Write ``corpus.jsonl``, ``claims_train/val/test.jsonl`` and ``splits.json``.
 
+    Choices (see also the notebook):
+      * Claim ids are ``climate_fever-<claim_id>``; claim and evidence texts are only
+        normalised (unicode NFC, whitespace).
+      * The corpus has all 5,240 unique evidence sentences, also those of DISPUTED claims.
+      * Claim 2117 has exactly the same text and label as claim 1721, so it is dropped
+        (otherwise the two copies could land in two splits).
+      * ``claims_disputed.jsonl`` keeps the label "DISPUTED" (not a valid label of the
+        shared schema) and each gold reference has an extra ``label`` key with the stance
+        of that evidence.
+
     Returns:
         split name ("train", "val", "test") -> claims.
     """
-    raise NotImplementedError("build_climate_fever: to be implemented (Louis)")
+    raw_dir, out_dir = Path(raw_dir), Path(out_dir)
+    rows = read_jsonl(raw_dir / "climate_fever.jsonl")
+
+    # 1. Corpus: one passage per unique evidence sentence. The same evidence_id is shared by
+    #    several claims, but it always has the same text and article (checked on the data).
+    corpus: dict[str, Passage] = {}
+    for row in rows:
+        for ev in row["evidences"]:
+            corpus.setdefault(
+                ev["evidence_id"],
+                {"doc_id": ev["evidence_id"], "title": ev["article"],
+                 "sentences": [normalize_text(ev["evidence"])]},
+            )
+
+    # 2-4. Claims in the shared schema. DISPUTED claims go to their own list.
+    claims: list[Claim] = []
+    disputed: list[dict[str, Any]] = []
+    seen_texts: dict[str, str] = {}
+    for row in sorted(rows, key=lambda r: int(r["claim_id"])):
+        label = _cf_label(row["claim_label"], CF_CLAIM_LABELS)
+        claim_id = f"climate_fever-{row['claim_id']}"
+        text = normalize_text(row["claim"])
+
+        # One claim appears twice with two ids (1721 and 2117, same text and same label).
+        # If the two copies end up in different splits, check_no_leak fails, so we keep
+        # the first one only.
+        key = " ".join(text.lower().split())
+        if key in seen_texts:
+            print(f"[climate_fever] {claim_id} has the same text as {seen_texts[key]}: dropped")
+            continue
+        seen_texts[key] = claim_id
+
+        gold = []
+        for ev in row["evidences"]:
+            ev_label = _cf_label(ev["evidence_label"], CF_EVIDENCE_LABELS)
+            if ev_label in ("SUPPORTS", "REFUTES"):
+                gold.append({"doc_id": ev["evidence_id"], "sent_ids": [0], "label": ev_label})
+
+        if label == "DISPUTED":
+            # Kept apart for the error analysis. Here each evidence keeps its own label,
+            # because the point of these claims is that the evidences disagree.
+            disputed.append({"id": claim_id, "dataset": "climate_fever", "claim": text,
+                             "label": label, "evidence": gold})
+            continue
+
+        evidence: list[EvidenceRef] = (
+            [] if label == "NOT_ENOUGH_INFO"
+            else [{"doc_id": g["doc_id"], "sent_ids": g["sent_ids"]} for g in gold]
+        )
+        claim: Claim = {"id": claim_id, "dataset": "climate_fever", "claim": text,
+                        "label": label, "evidence": evidence}
+        # On the real file every SUPPORTS / REFUTES claim has at least one gold evidence
+        # and no NOT_ENOUGH_INFO claim has one, so this never raises. If a future version
+        # of the data breaks this, we prefer to stop here than to write wrong files.
+        validate_claim(claim)
+        claims.append(claim)
+
+    # 5. Splits 80 / 10 / 10, stratified by label.
+    splits = stratified_split(claims, {"train": 0.8, "val": 0.1, "test": 0.1}, seed=seed)
+    check_no_leak(splits)
+
+    # 6. Write everything.
+    write_jsonl(out_dir / "corpus.jsonl", corpus.values())
+    for name, part in splits.items():
+        write_jsonl(out_dir / f"claims_{name}.jsonl", sorted(part, key=lambda c: c["id"]))
+    write_jsonl(out_dir / "claims_disputed.jsonl", disputed)
+    save_splits(out_dir / "splits.json", splits)
+    print(f"[climate_fever] corpus: {len(corpus)} passages, disputed set aside: {len(disputed)}")
+    return splits  # type: ignore[return-value]
 
 
 BUILDERS = {"scifact": build_scifact, "climate_fever": build_climate_fever}
