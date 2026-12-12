@@ -161,6 +161,45 @@ def save_splits(path: Path, splits: dict[str, list[dict[str, Any]]]) -> None:
 # ---------------------------------------------------------------------------------------
 # Dataset builders (to implement)
 # ---------------------------------------------------------------------------------------
+SCIFACT_LABELS = {"SUPPORT": "SUPPORTS", "CONTRADICT": "REFUTES"}
+
+
+def _scifact_claim(row: dict[str, Any]) -> Claim:
+    """Convert one raw SciFact claim to the shared schema.
+
+    The raw ``evidence`` maps a doc id to a list of evidence *sets* (each set is a group of
+    sentences that together justify the label). We keep one ``EvidenceRef`` per document,
+    with the sorted union of the sentences of all its sets.
+    """
+    labels = {SCIFACT_LABELS[ev["label"]] for sets in row["evidence"].values() for ev in sets}
+    if len(labels) > 1:
+        # Never happens in the released train/dev files (checked), but we stop rather than
+        # pick one label silently if a new version of the data has such a claim.
+        raise ValueError(f"SciFact claim {row['id']} has evidence with different labels: {labels}")
+    label = labels.pop() if labels else "NOT_ENOUGH_INFO"
+
+    evidence: list[EvidenceRef] = [
+        {"doc_id": str(doc_id),
+         "sent_ids": sorted({i for ev in sets for i in ev["sentences"]})}
+        for doc_id, sets in sorted(row["evidence"].items(), key=lambda kv: int(kv[0]))
+    ]
+    claim: Claim = {
+        "id": f"scifact-{row['id']}",
+        "dataset": "scifact",
+        "claim": normalize_text(row["claim"]),
+        "label": label,
+        "evidence": evidence,
+        "cited_doc_ids": [str(d) for d in row.get("cited_doc_ids", [])],
+    }
+    validate_claim(claim)
+    return claim
+
+
+def _claim_key(claim: dict[str, Any]) -> str:
+    """Text key used to detect duplicate claims (same as ``check_no_leak``)."""
+    return " ".join(claim["claim"].lower().split())
+
+
 def build_scifact(
     raw_dir: Path = RAW_DIR / "scifact",
     out_dir: Path = PROCESSED_DIR / "scifact",
@@ -173,26 +212,80 @@ def build_scifact(
         ``structured`` (bool).
       * ``claims_*.jsonl``: ``id`` (int), ``claim``, ``evidence`` ({doc_id (str): [{"sentences":
         [int, ...], "label": "SUPPORT" | "CONTRADICT"}]}), ``cited_doc_ids`` ([int]).
-      * ``claims_test.jsonl`` has NO labels: do not use it.
+      * ``claims_test.jsonl`` has NO labels: it is not used.
 
-    TODO:
-      1. Load the corpus and write ``corpus.jsonl`` (doc_id as a string, ``abstract`` ->
+    Steps:
+      1. Corpus: one passage per abstract (``doc_id`` as a string, ``abstract`` ->
          ``sentences``).
-      2. Map labels: SUPPORT -> SUPPORTS, CONTRADICT -> REFUTES, empty evidence ->
-         NOT_ENOUGH_INFO. Decide what to do when one claim has several evidence documents
-         (can their labels disagree? check it and document what you find).
-      3. Build one ``EvidenceRef`` per evidence document. Keep ``cited_doc_ids`` as strings
-         (all 304 NOT_ENOUGH_INFO claims of the train file have some: they are useful hard
-         negatives later).
-      4. Splits: official train -> ``stratified_split`` into train/val (80/20),
-         official dev -> test. Call ``validate_claim`` on every claim and ``check_no_leak``
-         on the splits.
-      5. Write ``claims_train/val/test.jsonl`` and ``splits.json`` (``save_splits``).
+      2. Labels: SUPPORT -> SUPPORTS, CONTRADICT -> REFUTES, empty evidence ->
+         NOT_ENOUGH_INFO.
+      3. One ``EvidenceRef`` per evidence document; ``cited_doc_ids`` kept as strings.
+      4. Splits: official train -> train/val (80/20, stratified), official dev -> test.
+      5. Write ``corpus.jsonl``, ``claims_train/val/test.jsonl`` and ``splits.json``.
+
+    Choices (checked on the data, see also the notebook):
+      * No claim has evidence documents with different labels, so the claim label is the
+        label of its evidence (the code raises if this ever changes).
+      * A claim with several evidence sets in one document gets the union of their
+        sentences: the shared schema has one list of sentences per document.
+      * Duplicates: claims 85/86 and 89/90 of the official train have the same text (and the
+        same label), so 86 and 90 are dropped. Claims 871 and 1291 of the train have the
+        same text as dev claims 870 and 1292: they are dropped from the train, because the
+        dev is our test set and must stay untouched.
+      * ``cited_doc_ids`` (the documents cited next to the claim in the source paper) is kept
+        for every claim, also NOT_ENOUGH_INFO ones: these are on-topic documents that do not
+        verify the claim, i.e. useful hard negatives for retrieval and verification.
 
     Returns:
         split name ("train", "val", "test") -> claims.
     """
-    raise NotImplementedError("build_scifact: to be implemented (Oscar)")
+    raw_dir, out_dir = Path(raw_dir), Path(out_dir)
+
+    # 1. Corpus.
+    corpus: list[Passage] = [
+        {"doc_id": str(doc["doc_id"]), "title": normalize_text(doc["title"]),
+         "sentences": [normalize_text(s) for s in doc["abstract"]]}
+        for doc in read_jsonl(raw_dir / "corpus.jsonl")
+    ]
+    n_sentences = {p["doc_id"]: len(p["sentences"]) for p in corpus}
+
+    # 2-3. Claims of the two labelled files.
+    train_raw = [_scifact_claim(r) for r in read_jsonl(raw_dir / "claims_train.jsonl")]
+    test = [_scifact_claim(r) for r in read_jsonl(raw_dir / "claims_dev.jsonl")]
+
+    for claim in train_raw + test:
+        for ref in claim["evidence"]:
+            if ref["doc_id"] not in n_sentences:
+                raise ValueError(f"{claim['id']}: evidence document {ref['doc_id']} not in corpus")
+            if max(ref["sent_ids"]) >= n_sentences[ref["doc_id"]]:
+                raise ValueError(f"{claim['id']}: sentence index out of range in {ref['doc_id']}")
+
+    # Duplicates: drop a train claim whose text is already in the test set or earlier in
+    # the train set (the raw files are sorted by id, so the lowest id is kept).
+    seen = {_claim_key(c): c["id"] for c in test}
+    train_pool: list[Claim] = []
+    for claim in train_raw:
+        key = _claim_key(claim)
+        if key in seen:
+            print(f"[scifact] {claim['id']} has the same text as {seen[key]}: dropped")
+            continue
+        seen[key] = claim["id"]
+        train_pool.append(claim)
+
+    # 4. Splits.
+    parts = stratified_split(train_pool, {"train": 0.8, "val": 0.2}, seed=seed)
+    splits: dict[str, list[Claim]] = {
+        "train": parts["train"], "val": parts["val"], "test": test,  # type: ignore[dict-item]
+    }
+    check_no_leak(splits)  # type: ignore[arg-type]
+
+    # 5. Write everything.
+    write_jsonl(out_dir / "corpus.jsonl", corpus)
+    for name, part in splits.items():
+        write_jsonl(out_dir / f"claims_{name}.jsonl", sorted(part, key=lambda c: c["id"]))
+    save_splits(out_dir / "splits.json", splits)  # type: ignore[arg-type]
+    print(f"[scifact] corpus: {len(corpus)} abstracts")
+    return splits
 
 
 # Label codes of the Hugging Face version (``tdiggelm/climate_fever``): the dataset card

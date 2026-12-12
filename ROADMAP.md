@@ -121,17 +121,18 @@ conflicts). Fixed seed: `42`.
 Raw files: `data/raw/scifact/` (`corpus.jsonl` 5,183 abstracts; claims train 809, dev 300,
 test 300).
 
-- [ ] Inspect the raw fields: claims have `id`, `claim`, `evidence`, `cited_doc_ids`; check
+- [x] Inspect the raw fields: claims have `id`, `claim`, `evidence`, `cited_doc_ids`; check
       how the abstract is stored in the corpus (list of sentences).
-- [ ] Map labels: `SUPPORT` → `SUPPORTS`, `CONTRADICT` → `REFUTES`, claims with empty
+- [x] Map labels: `SUPPORT` → `SUPPORTS`, `CONTRADICT` → `REFUTES`, claims with empty
       `evidence` → `NOT_ENOUGH_INFO`.
-- [ ] **`claims_test.jsonl` has no labels** (hidden competition test). Do not use it for
+- [x] **`claims_test.jsonl` has no labels** (hidden competition test). Do not use it for
       evaluation.
-- [ ] Splits: official **train** (809) → our train and validation (suggested 80/20,
+- [x] Splits: official **train** (809) → our train and validation (suggested 80/20,
       stratified by label); official **dev** (300) → our **test**.
-- [ ] Check: count claims per label per split; for `NOT_ENOUGH_INFO` claims, look at what
-      `cited_doc_ids` contains and decide how to handle it.
-- [ ] Write `corpus.jsonl` and the three claim files in the shared format.
+- [x] Check: count claims per label per split; for `NOT_ENOUGH_INFO` claims, look at what
+      `cited_doc_ids` contains and decide how to handle it. → Kept as hard negatives;
+      4 duplicate train claims dropped (2 of them repeat dev claims); see the docstring.
+- [x] Write `corpus.jsonl` and the three claim files in the shared format.
 
 ### 2.2 Climate-FEVER → **Louis**
 
@@ -156,16 +157,16 @@ sentence, its Wikipedia article and its own label).
 
 ### 2.3 Shared deliverables (both)
 
-- [ ] `src/preprocessing.py`: **skeleton provided** (shared helpers done and tested; implement
+- [x] `src/preprocessing.py`: **skeleton provided** (shared helpers done and tested; implement
       `build_scifact` and `build_climate_fever`, the TODO lists are in their docstrings).
-- [ ] `notebooks/exploration.ipynb`: **skeleton provided**; complete the TODO cells and the
+- [x] `notebooks/exploration.ipynb`: **skeleton provided**; complete the TODO cells and the
       written conclusions. For each dataset, number of claims and documents per
       split, label distribution, claim length (tokens), number of gold evidence sentences per
       claim, abstract/passage length.
-- [ ] **Leak check:** no claim ID in more than one split, no identical claim text across splits.
-- [ ] `tests/test_preprocessing.py`: helper tests provided; un-skip and fill the test on the
+- [x] **Leak check:** no claim ID in more than one split, no identical claim text across splits.
+- [x] `tests/test_preprocessing.py`: helper tests provided; un-skip and fill the test on the
       real processed files (label mapping, schema of every line, no overlap between splits).
-- [ ] README: fill the Dataset section with the real numbers (replace the "see notebook" note).
+- [x] README: fill the Dataset section with the real numbers (replace the "see notebook" note).
 
 ### 2.4 Working method
 
