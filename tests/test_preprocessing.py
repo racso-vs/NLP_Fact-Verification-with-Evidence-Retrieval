@@ -11,6 +11,7 @@ from src.preprocessing import (
     build_climate_fever,
     build_scifact,
     check_no_leak,
+    claim_sort_key,
     read_jsonl,
     stratified_split,
     validate_claim,
@@ -228,6 +229,21 @@ def test_build_scifact_rejects_bad_sentence_index(fake_scifact: tuple[Path, Path
     write_jsonl(raw / "claims_dev.jsonl", rows)
     with pytest.raises(ValueError):
         build_scifact(raw, out)
+
+
+def test_build_scifact_rejects_unknown_label(fake_scifact: tuple[Path, Path]) -> None:
+    raw, out = fake_scifact
+    rows = read_jsonl(raw / "claims_train.jsonl")
+    rows[0]["evidence"]["1"][0]["label"] = "MAYBE"
+    write_jsonl(raw / "claims_train.jsonl", rows)
+    with pytest.raises(ValueError, match="unknown evidence labels"):
+        build_scifact(raw, out)
+
+
+def test_claim_files_are_sorted_by_id_number() -> None:
+    claims = [{"id": "scifact-10"}, {"id": "scifact-2"}, {"id": "scifact-1000"}]
+    assert [c["id"] for c in sorted(claims, key=claim_sort_key)] == [
+        "scifact-2", "scifact-10", "scifact-1000"]
 
 
 # ---------------------------------------------------------------------------------------

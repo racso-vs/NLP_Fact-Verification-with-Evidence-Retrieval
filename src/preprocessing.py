@@ -82,6 +82,13 @@ def write_jsonl(path: Path, rows: Iterable[dict[str, Any]]) -> None:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
+def claim_sort_key(claim: dict[str, Any]) -> tuple[str, int]:
+    """Sort claims by dataset, then by the number in their id ("scifact-2" before
+    "scifact-10"), so the claim files are in the same order as the raw files."""
+    prefix, _, number = str(claim["id"]).rpartition("-")
+    return prefix, int(number)
+
+
 def validate_claim(claim: dict[str, Any]) -> None:
     """Raise ``ValueError`` if a claim does not follow the shared schema."""
     required = ("id", "dataset", "claim", "label", "evidence")
@@ -171,7 +178,11 @@ def _scifact_claim(row: dict[str, Any]) -> Claim:
     sentences that together justify the label). We keep one ``EvidenceRef`` per document,
     with the sorted union of the sentences of all its sets.
     """
-    labels = {SCIFACT_LABELS[ev["label"]] for sets in row["evidence"].values() for ev in sets}
+    raw_labels = {ev["label"] for sets in row["evidence"].values() for ev in sets}
+    unknown = raw_labels - SCIFACT_LABELS.keys()
+    if unknown:
+        raise ValueError(f"SciFact claim {row['id']} has unknown evidence labels: {unknown}")
+    labels = {SCIFACT_LABELS[lab] for lab in raw_labels}
     if len(labels) > 1:
         # Never happens in the released train/dev files (checked), but we stop rather than
         # pick one label silently if a new version of the data has such a claim.
@@ -282,7 +293,7 @@ def build_scifact(
     # 5. Write everything.
     write_jsonl(out_dir / "corpus.jsonl", corpus)
     for name, part in splits.items():
-        write_jsonl(out_dir / f"claims_{name}.jsonl", sorted(part, key=lambda c: c["id"]))
+        write_jsonl(out_dir / f"claims_{name}.jsonl", sorted(part, key=claim_sort_key))
     save_splits(out_dir / "splits.json", splits)  # type: ignore[arg-type]
     print(f"[scifact] corpus: {len(corpus)} abstracts")
     return splits
@@ -415,7 +426,7 @@ def build_climate_fever(
     # 6. Write everything.
     write_jsonl(out_dir / "corpus.jsonl", corpus.values())
     for name, part in splits.items():
-        write_jsonl(out_dir / f"claims_{name}.jsonl", sorted(part, key=lambda c: c["id"]))
+        write_jsonl(out_dir / f"claims_{name}.jsonl", sorted(part, key=claim_sort_key))
     write_jsonl(out_dir / "claims_disputed.jsonl", disputed)
     save_splits(out_dir / "splits.json", splits)
     print(f"[climate_fever] corpus: {len(corpus)} passages, disputed set aside: {len(disputed)}")
