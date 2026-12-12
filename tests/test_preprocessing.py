@@ -221,6 +221,15 @@ def test_build_scifact_rejects_mixed_labels(fake_scifact: tuple[Path, Path]) -> 
         build_scifact(raw, out)
 
 
+def test_build_scifact_rejects_unknown_label(fake_scifact: tuple[Path, Path]) -> None:
+    raw, out = fake_scifact
+    rows = read_jsonl(raw / "claims_train.jsonl")
+    rows[0]["evidence"]["1"][0]["label"] = "MAYBE"
+    write_jsonl(raw / "claims_train.jsonl", rows)
+    with pytest.raises(ValueError, match="unknown evidence labels"):
+        build_scifact(raw, out)
+
+
 def test_build_scifact_rejects_bad_sentence_index(fake_scifact: tuple[Path, Path]) -> None:
     raw, out = fake_scifact
     rows = read_jsonl(raw / "claims_dev.jsonl")
