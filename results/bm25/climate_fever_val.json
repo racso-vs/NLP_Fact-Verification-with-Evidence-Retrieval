@@ -1,0 +1,37 @@
+{
+ "n_evaluated": 92,
+ "precision@1": 0.2935,
+ "recall@1": 0.1281,
+ "hit@1": 0.2935,
+ "precision@5": 0.1609,
+ "recall@5": 0.3254,
+ "hit@5": 0.4674,
+ "precision@10": 0.1011,
+ "recall@10": 0.4163,
+ "hit@10": 0.5543,
+ "precision@20": 0.0576,
+ "recall@20": 0.4629,
+ "hit@20": 0.6087,
+ "precision@50": 0.0309,
+ "recall@50": 0.6272,
+ "hit@50": 0.8043,
+ "mrr": 0.3788,
+ "mrr_ci95": [
+  0.3031,
+  0.4653
+ ],
+ "dataset": "climate_fever",
+ "split": "val",
+ "retriever": "bm25",
+ "n_claims": 140,
+ "n_corpus": 5240,
+ "depth": 100,
+ "config": {
+  "k1": 0.9,
+  "b": 0.4,
+  "use_title": true,
+  "remove_stopwords": true
+ },
+ "index_seconds": 0.05,
+ "ms_per_query": 4.7
+}

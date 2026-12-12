@@ -255,6 +255,25 @@ representative examples.
 
 ### Results
 
+**Retrieval (phase 2, BM25 baseline, test split).** Run with `make bm25`. Only claims with
+gold evidence are evaluated (`SUPPORTS` / `REFUTES`). Settings in `configs/bm25.yaml`:
+k1 = 0.9, b = 0.4, title indexed with the text, short stopword list without negations.
+
+| Dataset | Claims | MRR (95% CI) | Recall@1 | Recall@5 | Recall@10 | Recall@50 | Hit@10 |
+|---|---|---|---|---|---|---|---|
+| SciFact | 188 | 0.789 (0.740-0.840) | 0.696 | 0.862 | 0.912 | 0.951 | 0.926 |
+| Climate-FEVER | 90 | 0.391 (0.313-0.477) | 0.132 | 0.381 | 0.463 | 0.615 | 0.633 |
+
+BM25 already works well on SciFact, where claims and abstracts share a lot of technical
+words. On Climate-FEVER it is much weaker, even though the corpus is small: every claim comes
+with 5 candidate sentences that were pre-selected because they are close to it, so the gold
+sentences and the distractors use almost the same words. We expect dense retrieval and the
+re-ranker to help much more there. On the validation split, indexing the title gave about
++0.04 MRR on Climate-FEVER, and the other settings changed less than the noise of a split of
+about 100 claims.
+
+**End to end.**
+
 | System | Recall@k | Label accuracy | Macro-F1 |
 |---|---|---|---|
 | BM25 + baseline verifier | _TBD_ | _TBD_ | _TBD_ |
@@ -335,8 +354,8 @@ project/
 
 ## 11. Roadmap
 
-- [ ] Download and explore both datasets
-- [ ] BM25 baseline and retrieval metrics
+- [x] Download and explore both datasets
+- [x] BM25 baseline and retrieval metrics
 - [ ] Dense and hybrid retrieval
 - [ ] Cross-encoder re-ranking
 - [ ] Verifier fine-tuning and aggregation rules

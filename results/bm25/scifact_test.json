@@ -1,0 +1,37 @@
+{
+ "n_evaluated": 188,
+ "precision@1": 0.7128,
+ "recall@1": 0.6964,
+ "hit@1": 0.7128,
+ "precision@5": 0.183,
+ "recall@5": 0.8621,
+ "hit@5": 0.8777,
+ "precision@10": 0.0979,
+ "recall@10": 0.9122,
+ "hit@10": 0.9255,
+ "precision@20": 0.0513,
+ "recall@20": 0.9479,
+ "hit@20": 0.9628,
+ "precision@50": 0.0209,
+ "recall@50": 0.9513,
+ "hit@50": 0.9628,
+ "mrr": 0.7893,
+ "mrr_ci95": [
+  0.7403,
+  0.8398
+ ],
+ "dataset": "scifact",
+ "split": "test",
+ "retriever": "bm25",
+ "n_claims": 300,
+ "n_corpus": 5183,
+ "depth": 100,
+ "config": {
+  "k1": 0.9,
+  "b": 0.4,
+  "use_title": true,
+  "remove_stopwords": true
+ },
+ "index_seconds": 0.28,
+ "ms_per_query": 5.51
+}

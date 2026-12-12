@@ -15,8 +15,8 @@ Team: Oscar, Louis · Hardware: local 12 GB GPU
 |---|---|---|---|---|
 | 0 | **Setup** ✅ | Topic chosen, repo, mail to professor, datasets downloaded | done | – |
 | 1 | **Data exploration and preprocessing** ✅ | Unified data format, fixed splits, statistics notebook | 2 sessions | Implementation, Report |
-| 2 | **Retrieval baselines** ⬅ *next* | BM25 index, Recall@k / MRR on both datasets | 2 sessions | Experimentation |
-| 3 | **Advanced retrieval** | Dense bi-encoder, hybrid fusion, cross-encoder re-ranking | 3 sessions | Experimentation |
+| 2 | **Retrieval baselines** ✅ | BM25 index, Recall@k / MRR on both datasets | 2 sessions | Experimentation |
+| 3 | **Advanced retrieval** ⬅ *next* | Dense bi-encoder, hybrid fusion, cross-encoder re-ranking | 3 sessions | Experimentation |
 | 4 | **Claim verification** | Zero-shot NLI baseline, fine-tuned verifier, evidence aggregation | 3-4 sessions | Implementation |
 | 5 | **End-to-end evaluation** | Full pipeline metrics, confidence intervals, paired tests | 1-2 sessions | Experimentation |
 | 6 | **Ablations and tuning** | 3+ ablations, hyperparameter study | 2 sessions | Experimentation (28 pts with 5) |
@@ -36,6 +36,9 @@ experiment must be reproducible from a config file with a fixed seed.
 - BM25 over the corpus of each dataset (e.g. `rank_bm25`).
 - Metrics: Precision@k, Recall@k, MRR for k in {1, 5, 10, 20, 50}.
 - Result: the first numbers for the report, and the retrieval floor for the rest of the project.
+- **Done:** `src/retrieval.py`, `src/evaluation.py`, `configs/bm25.yaml`, `make bm25`. Test
+  MRR 0.789 on SciFact and 0.391 on Climate-FEVER (details in the README). The rankings
+  (top 100 per claim) are saved in `results/bm25/runs/` for the re-ranker of phase 3.
 
 **3 · Advanced retrieval**
 - Dense retrieval with a sentence-embedding model, cosine similarity, a precomputed index.
