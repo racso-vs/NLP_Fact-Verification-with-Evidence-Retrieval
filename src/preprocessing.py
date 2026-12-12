@@ -171,7 +171,11 @@ def _scifact_claim(row: dict[str, Any]) -> Claim:
     sentences that together justify the label). We keep one ``EvidenceRef`` per document,
     with the sorted union of the sentences of all its sets.
     """
-    labels = {SCIFACT_LABELS[ev["label"]] for sets in row["evidence"].values() for ev in sets}
+    raw_labels = {ev["label"] for sets in row["evidence"].values() for ev in sets}
+    unknown = raw_labels - SCIFACT_LABELS.keys()
+    if unknown:
+        raise ValueError(f"SciFact claim {row['id']} has unknown evidence labels: {sorted(unknown)}")
+    labels = {SCIFACT_LABELS[lab] for lab in raw_labels}
     if len(labels) > 1:
         # Never happens in the released train/dev files (checked), but we stop rather than
         # pick one label silently if a new version of the data has such a claim.
