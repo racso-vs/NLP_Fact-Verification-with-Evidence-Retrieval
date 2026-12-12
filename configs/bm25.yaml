@@ -1,0 +1,14 @@
+# Phase 2: BM25 retrieval baseline.  Run with: python -m src.retrieval --config configs/bm25.yaml
+seed: 42                    # BM25 is deterministic, kept so every config has a seed
+datasets: [scifact, climate_fever]
+splits: [val, test]         # BM25 has nothing trained, so the test numbers are final
+output_dir: results/bm25    # metrics <dataset>_<split>.json, rankings in runs/
+
+bm25:
+  k1: 0.9                   # Anserini / Pyserini defaults, commonly used for BEIR
+  b: 0.4
+use_title: true             # index the title with the text (article name for Climate-FEVER)
+remove_stopwords: true      # short list in src/retrieval.py, negations are kept
+
+ks: [1, 5, 10, 20, 50]
+depth: 100                  # documents kept per claim in the runs (for the re-ranker later)

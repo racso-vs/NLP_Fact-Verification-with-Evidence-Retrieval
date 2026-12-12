@@ -6,10 +6,10 @@ PYTHON ?= python3
 VENV   := .venv
 PY     := $(VENV)/bin/python
 
-.PHONY: help install data preprocess scifact climate_fever test all clean
+.PHONY: help install data preprocess scifact climate_fever bm25 test all clean
 
 help:  ## Show this list
-	@grep -E '^[a-z_]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9_]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
 
 $(PY):
 	$(PYTHON) -m venv $(VENV)
@@ -30,10 +30,13 @@ scifact: $(PY)  ## Build data/processed/scifact only
 climate_fever: $(PY)  ## Build data/processed/climate_fever only
 	$(PY) -m src.preprocessing climate_fever
 
+bm25: $(PY)  ## Phase 2: BM25 retrieval baseline (metrics in results/bm25/)
+	$(PY) -m src.retrieval --config configs/bm25.yaml
+
 test: $(PY)  ## Run the unit tests
 	$(PY) -m pytest -q
 
-all: install data preprocess test  ## Full setup from a fresh clone
+all: install data preprocess test bm25  ## Full setup from a fresh clone
 
 clean:  ## Delete the generated files in data/processed/ (keeps the committed splits.json)
 	find data/processed -mindepth 2 -type f ! -name splits.json -delete
