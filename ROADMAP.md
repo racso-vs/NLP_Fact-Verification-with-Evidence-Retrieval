@@ -14,8 +14,8 @@ Team: Oscar, Louis · Hardware: local 12 GB GPU
 | # | Phase | Main outputs | Effort | Grade link |
 |---|---|---|---|---|
 | 0 | **Setup** ✅ | Topic chosen, repo, mail to professor, datasets downloaded | done | – |
-| 1 | **Data exploration and preprocessing** ⬅ *next* | Unified data format, fixed splits, statistics notebook | 2 sessions | Implementation, Report |
-| 2 | **Retrieval baselines** | BM25 index, Recall@k / MRR on both datasets | 2 sessions | Experimentation |
+| 1 | **Data exploration and preprocessing** ✅ | Unified data format, fixed splits, statistics notebook | 2 sessions | Implementation, Report |
+| 2 | **Retrieval baselines** ⬅ *next* | BM25 index, Recall@k / MRR on both datasets | 2 sessions | Experimentation |
 | 3 | **Advanced retrieval** | Dense bi-encoder, hybrid fusion, cross-encoder re-ranking | 3 sessions | Experimentation |
 | 4 | **Claim verification** | Zero-shot NLI baseline, fine-tuned verifier, evidence aggregation | 3-4 sessions | Implementation |
 | 5 | **End-to-end evaluation** | Full pipeline metrics, confidence intervals, paired tests | 1-2 sessions | Experimentation |
@@ -81,7 +81,9 @@ experiment must be reproducible from a config file with a fixed seed.
 
 ---
 
-## Part 2 · Next task in detail: data exploration and preprocessing
+## Part 2 · Phase 1 in detail: data exploration and preprocessing ✅
+
+> Done: PRs #1 (Climate-FEVER), #2 (SciFact) and #3 (clearer error for unknown SciFact labels).
 
 **Goal:** turn the two raw datasets into one clean, unified format with fixed splits, and
 produce the statistics that go in the README and the report.
@@ -184,7 +186,91 @@ sentence, its Wikipedia article and its own label).
 - The exploration notebook runs top to bottom without errors, with a short written
   conclusion for each dataset (class imbalance, anything surprising).
 
-**Then → Phase 2 (BM25 baseline).** That phase needs the unified corpus and claim files above.
+**Then → Phase 2 (BM25 baseline),** detailed in Part 3.
+
+---
+
+## Part 3 · Next task in detail: Phase 2, BM25 retrieval baseline
+
+**Goal:** the first retrieval numbers of the project. For every claim with gold evidence, rank
+the corpus with BM25 and measure how often the gold documents come out on top. These numbers
+are the floor that dense retrieval, hybrid fusion and re-ranking (phase 3) must beat.
+**Estimated effort:** 2 work sessions, in parallel.
+**Split of the work:** by component, not by dataset: thanks to the shared schema the same
+code runs on SciFact and Climate-FEVER.
+
+### 3.0 Agree on the interface first (together, 10 minutes)
+
+Both modules must fit together without either of us waiting for the other.
+
+- **Retriever output:** `search(claim: str, k: int) -> list[tuple[str, float]]`, a list of
+  `(doc_id, score)` sorted by decreasing score, at most `k` items.
+- **Metrics input:** `ranked: dict[str, list[str]]` (claim id -> doc ids in rank order) and
+  `gold: dict[str, set[str]]` (claim id -> gold doc ids).
+- **Which claims:** only `SUPPORTS` / `REFUTES` claims. `NOT_ENOUGH_INFO` claims have no gold
+  evidence, so they are left out of the retrieval evaluation (state it in the README).
+- **Unit of retrieval:** a document of `corpus.jsonl`: an abstract for SciFact, a single
+  sentence for Climate-FEVER. Sentence selection inside an abstract is phase 4.
+- **Values of k:** 1, 5, 10, 20, 50.
+- **Where to evaluate:** tune on **val**, report **test** once, in the final table.
+
+### 3.1 BM25 retriever → **Oscar**
+
+Branch `retrieval/bm25`, file `src/retrieval.py`.
+
+- [ ] Add the BM25 library to `requirements.txt` (e.g. `rank_bm25`), or write BM25 by hand
+      (course session 06 gives the formula); either way, explain the choice in the report.
+- [ ] Tokenizer: lowercase, strip punctuation, optional English stopword removal and
+      stemming (switch on/off with a parameter: it is a cheap ablation for later).
+- [ ] Text of a document = title + sentences (title on/off is another parameter).
+- [ ] `BM25Retriever(corpus, k1=1.5, b=0.75, ...)` built from `read_jsonl(corpus.jsonl)`,
+      with `search(claim, k)` following the interface above. Ties broken by `doc_id` so the
+      ranking is deterministic.
+- [ ] Tests `tests/test_retrieval.py`: on a mini-corpus of 4-5 documents, the document that
+      shares the claim's rare words comes first; scores are sorted; at most `k` results;
+      `k` larger than the corpus works; the tokenizer handles empty strings and unicode.
+- [ ] Type hints and docstrings, like `src/preprocessing.py`.
+
+### 3.2 Retrieval metrics → **Louis**
+
+Branch `retrieval/metrics`, file `src/evaluation.py`.
+
+- [ ] `precision_at_k`, `recall_at_k` (share of the gold documents found in the top k) and
+      `mrr` (reciprocal rank of the first gold document, 0 if none in the ranking), each for
+      one claim, plus a function averaging over all claims for several values of k at once.
+- [ ] `bootstrap_ci(values, n=1000, alpha=0.05, seed=42)`: 95% confidence interval of a mean,
+      reused later for every metric of the project.
+- [ ] Decide and document the edge cases: claim with no gold document (skip or raise?),
+      ranking shorter than k, duplicate doc ids in a ranking.
+- [ ] Tests `tests/test_evaluation.py`: hand-computed values on 2-3 fake rankings, the edge
+      cases above, the bootstrap interval is deterministic with a seed and contains the mean.
+- [ ] No need to wait for BM25: test with made-up rankings.
+
+### 3.3 Putting it together (whoever finishes first, after both PRs are merged)
+
+- [ ] `src/run_retrieval.py` (`python -m src.run_retrieval`): for each dataset, build the
+      retriever, rank the val and test claims, compute all metrics with confidence intervals,
+      and save them to `results/retrieval_bm25.json` plus a small Markdown table.
+- [ ] Settings (`k1`, `b`, tokenizer options, values of k) in `configs/baseline.yaml`, read by
+      the script, so the run is reproducible from one command.
+- [ ] Small tuning on **val**: a grid over `k1` in {0.9, 1.2, 1.5, 2.0} and `b` in
+      {0.4, 0.6, 0.75, 0.9}, keep the best Recall@10, then evaluate it once on test.
+- [ ] Add `make retrieval` to the Makefile, and fill the BM25 line of the results table in the
+      README.
+- [ ] A few lines for the report: which dataset is harder and why (long abstracts vs single
+      sentences, the pre-selected Climate-FEVER corpus), and Recall@k as the ceiling of the
+      whole pipeline: a claim whose evidence is not retrieved cannot be verified correctly.
+
+### 3.4 Definition of done
+
+- `python -m src.run_retrieval` from a fresh clone (after `make data preprocess`) writes the
+  results for both datasets, val and test.
+- All tests pass; both new modules are typed and documented.
+- The README table has the BM25 numbers (test split, with confidence intervals).
+- Each PR is reviewed by the other person before merging.
+
+**Then → Phase 3 (dense, hybrid and re-ranking),** which reuses the same interface and the
+same metrics, so every new retriever is compared to BM25 on exactly the same claims.
 
 ---
 
