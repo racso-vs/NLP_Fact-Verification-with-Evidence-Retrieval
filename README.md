@@ -121,7 +121,27 @@ complementary domains and for their size, which fits our hardware budget.
 | **SciFact** | Scientific claims | Abstracts of research papers | `SUPPORTS` / `REFUTES` / no evidence |
 | **Climate-FEVER** | Climate-change claims | Wikipedia sentences | `SUPPORTS` / `REFUTES` / `NOT_ENOUGH_INFO` / `DISPUTED` |
 
-**SciFact.** _Numbers to be added (see `notebooks/exploration.ipynb`)._
+**SciFact.** The release has a corpus of 5,183 paper abstracts and three claim files:
+train (809 claims), dev (300) and test (300). The test claims have no labels (hidden
+competition set), so **the official dev is our test set**, and the official train is split
+80 / 20 into train and validation (stratified by label, seed 42). Four train claims were
+dropped: two repeat other train claims, and two repeat dev claims, which would otherwise
+leak test claims into training. Labels are mapped `SUPPORT` → `SUPPORTS`,
+`CONTRADICT` → `REFUTES`, no evidence → `NOT_ENOUGH_INFO`.
+
+| Split | Claims | `SUPPORTS` | `REFUTES` | `NOT_ENOUGH_INFO` |
+|---|---|---|---|---|
+| train | 644 | 265 | 138 | 241 |
+| val | 161 | 66 | 35 | 60 |
+| test | 300 | 124 | 64 | 112 |
+
+- About 41% `SUPPORTS`, 37% `NOT_ENOUGH_INFO` and 21% `REFUTES`.
+- Claims are short (median 12 words). Most `SUPPORTS` / `REFUTES` claims (646 of 692) are
+  verified by a single abstract, with about 2 gold sentences on average.
+- Abstracts are long (median 8 sentences and 192 words, up to about 1,500 words), so the
+  verifier works on sentences or truncated abstracts rather than on whole abstracts.
+- Every claim also lists 1 to 5 `cited_doc_ids`: on-topic abstracts that do not necessarily
+  verify it, kept as hard negatives.
 
 **Climate-FEVER.** The dataset has 1,535 claims in a single split, each with 5 evidence
 sentences taken from Wikipedia. We removed the 154 `DISPUTED` claims (kept in
