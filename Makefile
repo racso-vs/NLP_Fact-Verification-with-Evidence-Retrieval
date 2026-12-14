@@ -3,6 +3,9 @@
 # Notebooks: open them in VS Code and pick the .venv kernel (ipykernel is in requirements).
 
 PYTHON ?= python3
+# Apple Silicon (MPS): run on the CPU the few operations the Mac GPU does not support yet,
+# instead of crashing. No effect on Linux / CUDA machines.
+export PYTORCH_ENABLE_MPS_FALLBACK := 1
 VENV   := .venv
 PY     := $(VENV)/bin/python
 
