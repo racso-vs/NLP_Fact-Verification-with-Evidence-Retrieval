@@ -1,0 +1,37 @@
+# Phase 3: advanced retrieval.  Run with: make retrieval
+# (python -m src.retrieval_experiments --config configs/retrieval.yaml)
+seed: 42
+device: auto                # cuda > mps > cpu
+datasets: [scifact, climate_fever]
+splits: [val, test]         # val is used to choose alpha, test is reported once
+output_dir: results/retrieval
+systems: [bm25, dense, hybrid_wsum, hybrid_rrf, rerank]
+use_title: true
+ks: [1, 5, 10, 20, 50]
+depth: 100                  # documents kept per claim in the runs
+
+bm25:
+  k1: 0.9
+  b: 0.4
+  remove_stopwords: true
+
+dense:
+  # Small and fast (22M parameters). Bigger options to try in the ablations:
+  #   BAAI/bge-base-en-v1.5 (query_prefix: "Represent this sentence for searching relevant passages: ")
+  #   sentence-transformers/all-mpnet-base-v2
+  model: sentence-transformers/all-MiniLM-L6-v2
+  query_prefix: ""
+  passage_prefix: ""
+  batch_size: 64
+  max_seq_length: 256       # SciFact abstracts are truncated to this many tokens
+
+hybrid:
+  alphas: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]   # weight of dense
+  rrf_k: 60
+
+rerank:
+  model: cross-encoder/ms-marco-MiniLM-L-6-v2
+  first_stage: hybrid_rrf   # which ranking is re-ordered
+  top_n: 50                 # 50 pairs per claim: a few seconds per split on a GPU
+  batch_size: 32
+  max_length: 512

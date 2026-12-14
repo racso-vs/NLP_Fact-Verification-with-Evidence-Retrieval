@@ -79,7 +79,9 @@ separately**, so that we can tell where a failure really comes from.
 - Python 3.10 or newer
 - A CUDA-capable GPU is recommended (our experiments target a **12 GB** GPU). Retrieval
   with BM25 and the demo run on CPU.
-- About 10 GB of free disk space for datasets, indexes and checkpoints
+- About 10 GB of free disk space for datasets, models, caches and checkpoints
+- On the GPU machine, install the CUDA build of PyTorch first (see
+  [pytorch.org](https://pytorch.org/get-started/locally/)), then `make install`
 - Docker (optional, for the containerised demo)
 
 ---
@@ -93,7 +95,8 @@ cd <your-repo-name>
 make install       # creates .venv and installs requirements.txt
 make data          # downloads both datasets into data/raw/
 make preprocess    # builds data/processed/ (unified format, fixed splits)
-make test          # runs the unit tests
+make test          # runs the unit tests (no model download needed)
+make models        # downloads the Hugging Face models of the configs (once)
 ```
 
 `make help` lists every command. Without `make`, the same steps are:
@@ -107,7 +110,24 @@ python -m src.preprocessing
 pytest -q
 ```
 
-The random seed (42) is fixed in `src/preprocessing.py`, so the splits are always the same.
+The random seed (42) is fixed in `src/preprocessing.py` and in every config, so the splits
+and the experiments are always the same.
+
+**Running all the experiments.** Each phase has one command and one config file in
+`configs/`, and writes its results to `results/<phase>/`:
+
+```bash
+make bm25          # phase 2: BM25 baseline                  (CPU, seconds)
+make retrieval     # phase 3: dense, hybrid, re-ranking       (GPU, a few minutes)
+make train         # phase 4: fine-tune the verifier          (GPU, ~15 minutes)
+make evaluate      # phases 4-5: all systems, CIs, McNemar    (GPU, a few minutes)
+make ablations     # phase 6: one factor at a time            (mostly from the cache)
+make errors        # phase 7: error analysis                  (CPU, seconds)
+make demo          # phase 8: Gradio demo
+```
+
+`make experiments` runs phases 3 to 7 in order. Every NLI probability is cached in
+`results/cache/nli/`, so running the evaluation or the ablations again is almost free.
 
 ---
 
@@ -179,26 +199,36 @@ them to `data/raw/`. Processed files go to `data/processed/`.
 
 ### Stage 1 · Evidence retrieval
 
-| Variant | Description |
-|---|---|
-| **BM25** (baseline) | Sparse lexical ranking with term-frequency saturation and length normalisation |
-| **Dense bi-encoder** | Claim and passages embedded independently with a sentence-embedding model, ranked by cosine similarity |
-| **Hybrid** | Weighted fusion of the BM25 and dense scores (or reciprocal rank fusion) |
+| Variant | Code | Description |
+|---|---|---|
+| **BM25** (baseline) | `src/retrieval.py` | Sparse lexical ranking (k1 = 0.9, b = 0.4), short stopword list without negations |
+| **Dense bi-encoder** | `src/dense.py` | `all-MiniLM-L6-v2`, claim and passages embedded separately, cosine similarity, cached index |
+| **Hybrid** | `src/fusion.py` | Weighted fusion of min-max normalised scores (weight tuned on val) and reciprocal rank fusion |
 
 ### Stage 2 · Re-ranking
 
-A **cross-encoder** reads the claim and one candidate passage together and outputs a
-relevance score. It is more accurate than a bi-encoder but too slow to run on the whole
-corpus, so it only re-orders the top-N candidates.
+A **cross-encoder** (`cross-encoder/ms-marco-MiniLM-L-6-v2`, `src/rerank.py`) reads the claim
+and one candidate passage together and outputs a relevance score. It is more accurate than a
+bi-encoder but too slow to run on the whole corpus, so it only re-orders the top 50
+candidates of the hybrid retriever.
 
 ### Stage 3 · Claim verification
 
-- **Verifier:** a pre-trained NLI encoder, fine-tuned on (claim, evidence) pairs to predict
-  `SUPPORTS`, `REFUTES` or `NOT_ENOUGH_INFO`.
-- **Aggregation:** per-passage predictions are combined into one claim-level label. We
-  compare simple rules (max confidence, majority vote) with a learned aggregator.
-- **Parameter-efficient option:** LoRA fine-tuning of a small open model, to compare with
-  full fine-tuning of the encoder at the same memory budget.
+- **Verifier** (`src/verification.py`): `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli`
+  (184M parameters), an NLI model that reads (evidence sentence, claim) and predicts
+  entailment / contradiction / neutral, mapped to `SUPPORTS` / `REFUTES` / `NOT_ENOUGH_INFO`.
+  It is used zero-shot as a baseline, then fine-tuned on our training pairs
+  (`src/train_verifier.py`): gold sentences with the claim label, and hard negatives
+  (other sentences of the gold abstracts, cited documents, top BM25 documents) as
+  `NOT_ENOUGH_INFO`.
+- **Evidence units:** the verifier reads sentences, not whole abstracts (most SciFact
+  abstracts do not fit in 512 tokens with the claim): the 5 sentences of each retrieved
+  document that share the most words with the claim.
+- **Aggregation** (`src/verification.py`): `max` (the strongest SUPPORTS / REFUTES sentence
+  decides if it passes a threshold), `mean`, `vote`, and a small learned aggregator
+  (logistic regression on the sentence probabilities). Thresholds are tuned on val.
+- **Parameter-efficient option:** the same verifier trained with LoRA adapters
+  (`configs/verifier_lora.yaml`), compared with full fine-tuning.
 
 > Exact checkpoints and hyperparameters are listed in `configs/*.yaml` and in the report.
 
@@ -207,19 +237,18 @@ corpus, so it only re-orders the top-N candidates.
 ## 6. Training
 
 ```bash
-# Baseline verifier
-python -m src.training --config configs/baseline.yaml
-
-# Advanced verifier (full pipeline)
-python -m src.training --config configs/config.yaml
-
-# Retrieval index construction
-python -m src.inference --build-index --config configs/config.yaml
+make train         # python -m src.train_verifier --config configs/verifier.yaml
+make train-lora    # optional: LoRA variant, configs/verifier_lora.yaml
 ```
 
-**Hyperparameter tuning.** We tune learning rate, batch size, number of epochs, retrieval
-depth `N` and re-ranking depth `k` on the validation split only. The test split is touched
-once, for final numbers.
+The best epoch (macro-F1 on the validation pairs) is saved in
+`models/checkpoints/<run_name>/` (not in git) and the training log in
+`results/training/<run_name>.json`. Default settings: 3 epochs, batch size 16, learning rate
+2e-5 with linear warmup, max length 256, class weights in the loss, bf16/fp16 on GPU.
+
+**Hyperparameter tuning.** The weight of the hybrid fusion, the aggregation thresholds and the
+learned aggregator are chosen on the validation split only. The test split is used once,
+for the final numbers.
 
 ---
 
@@ -244,6 +273,12 @@ Retrieval and verification are evaluated **separately**, then **end to end**.
 2. With vs without cross-encoder re-ranking
 3. Number of retrieved passages `k` and aggregation rule
 4. Full fine-tuning vs LoRA for the verifier *(optional)*
+
+**Systems compared** (`configs/end_to_end.yaml`): majority and claim-only baselines (the
+claim-only model never reads evidence, so it measures how much the claims alone give away),
+zero-shot NLI with BM25 or re-ranked evidence, the fine-tuned verifier with BM25 or re-ranked
+evidence, with the learned aggregator, with LoRA, and both verifiers with **oracle**
+evidence (gold documents first), which separates retrieval errors from verification errors.
 
 **Statistical rigour.** Systems are compared on the **same claims** with a paired test
 (McNemar), and every headline metric is reported with a bootstrap confidence interval.
@@ -290,10 +325,11 @@ about 100 claims.
 An interactive web demo built with **Gradio**.
 
 ```bash
-python app.py
+make demo          # or: python app.py
 ```
 
-Then open the local URL printed in the terminal.
+Then open `http://localhost:7860`. The demo uses the fine-tuned checkpoint if it exists, and
+the zero-shot model otherwise; settings are in `configs/demo.yaml`.
 
 **Features**
 
@@ -321,33 +357,30 @@ The demo is then available at `http://localhost:7860`. For GPU inference, add
 ## 10. Project Structure
 
 ```
-project/
+.
+├── app.py                        # Gradio demo (phase 8)
+├── Dockerfile, .dockerignore     # CPU image of the demo
+├── Makefile                      # one command per phase (make help)
+├── configs/                      # one YAML file per experiment, all with seed 42
+│   ├── bm25.yaml  retrieval.yaml  verifier.yaml  verifier_lora.yaml
+│   └── end_to_end.yaml  ablations.yaml  error_analysis.yaml  demo.yaml
 ├── data/
-│   ├── raw/                 # original downloads
-│   ├── processed/           # cleaned, unified format
-│   └── scripts/             # download and preparation scripts
-├── models/
-│   ├── baseline.py          # BM25 + simple verifier
-│   ├── advanced.py          # hybrid retrieval, re-ranker, aggregation
-│   └── utils.py
+│   ├── raw/                      # original downloads (not in git)
+│   ├── processed/                # unified format; only splits.json is in git
+│   └── scripts/                  # download scripts
+├── models/checkpoints/           # fine-tuned verifiers (not in git)
+├── notebooks/exploration.ipynb   # dataset statistics
+├── results/                      # metrics and summaries of every phase
 ├── src/
-│   ├── preprocessing.py
-│   ├── training.py
-│   ├── evaluation.py
-│   └── inference.py
-├── notebooks/
-│   ├── exploration.ipynb    # dataset statistics
-│   └── analysis.ipynb       # results and error analysis
-├── configs/
-│   ├── config.yaml
-│   └── baseline.yaml
-├── tests/
-│   └── test_model.py        # preprocessing, forward pass, metrics
-├── app.py                   # Gradio demo
-├── Dockerfile
-├── requirements.txt
-├── README.md
-└── report.pdf
+│   ├── preprocessing.py          # phase 1: shared schema, splits, leak check
+│   ├── retrieval.py              # phase 2: BM25
+│   ├── dense.py  fusion.py  rerank.py  retrieval_experiments.py   # phase 3
+│   ├── verification.py  baselines.py  train_verifier.py           # phase 4
+│   ├── pipeline.py  end_to_end.py  evaluation.py                  # phase 5
+│   ├── ablations.py  error_analysis.py                            # phases 6-7
+│   ├── download_models.py  utils.py
+└── tests/                        # unit tests: preprocessing, metrics, forward passes,
+                                  # training, pipeline, demo (tiny offline models)
 ```
 
 ---
@@ -356,14 +389,15 @@ project/
 
 - [x] Download and explore both datasets
 - [x] BM25 baseline and retrieval metrics
-- [ ] Dense and hybrid retrieval
-- [ ] Cross-encoder re-ranking
-- [ ] Verifier fine-tuning and aggregation rules
-- [ ] End-to-end evaluation and significance tests
-- [ ] Ablations and hyperparameter study
-- [ ] Error analysis (100+ categorised errors)
-- [ ] Gradio demo
-- [ ] Dockerfile and unit tests
+- [x] Dense and hybrid retrieval *(code ready, to run on the GPU)*
+- [x] Cross-encoder re-ranking *(code ready, to run on the GPU)*
+- [x] Verifier fine-tuning and aggregation rules *(code ready, to run on the GPU)*
+- [x] End-to-end evaluation and significance tests *(code ready)*
+- [x] Ablations and hyperparameter study *(code ready)*
+- [ ] Error analysis: code ready, the manual categories of `errors_sample.csv` are to fill
+- [x] Gradio demo
+- [x] Dockerfile and unit tests
+- [ ] Run all experiments on the GPU and fill the results tables
 - [ ] Technical report and video presentation
 
 ---

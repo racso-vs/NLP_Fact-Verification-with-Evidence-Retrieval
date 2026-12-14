@@ -1,0 +1,25 @@
+# Phase 6: ablations (one factor at a time).  Run with: make ablations
+# Uses the data, models and NLI cache of the end-to-end config.
+base_config: configs/end_to_end.yaml
+output_dir: results/ablations
+splits: [val, test]
+
+base:
+  model: finetuned
+  fallback_model: zero_shot            # used if the fine-tuned checkpoint does not exist yet
+  retrieval: rerank
+  evidence: retrieved
+  k: 5
+  unit: sentence
+  max_sentences: 5
+  use_title: {scifact: false, climate_fever: true}
+  aggregation: max
+  threshold: tune
+
+axes:
+  retrieval: [bm25, dense, hybrid_wsum, hybrid_rrf, rerank]   # 1. retriever type / re-ranking
+  k: [1, 3, 5, 10]                                            # 2. passages read
+  aggregation: [max, mean, vote, learned]                     # 3. aggregation rule
+  unit: [sentence, passage]                                   # 4. evidence granularity
+  max_sentences: [1, 3, 5, null]                              # 5. sentences per abstract
+  evidence: [retrieved, oracle]                               # retrieval vs verification errors

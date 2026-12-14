@@ -1,9 +1,20 @@
+# data and classic ML
 datasets
 tqdm
 pandas
-matplotlib
-pytest
-ipykernel
 numpy
 pyyaml
+matplotlib
 rank_bm25
+scikit-learn
+# models (install the CUDA build of torch on the GPU machine, see the README)
+torch
+transformers
+sentence-transformers
+peft
+sentencepiece
+protobuf
+# demo and dev
+gradio
+pytest
+ipykernel
