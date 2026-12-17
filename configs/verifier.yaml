@@ -1,0 +1,41 @@
+# Phase 4: fine-tune the claim verifier.  Run with: make train
+# (python -m src.train_verifier --config configs/verifier.yaml)
+# On a 12 GB GPU this takes roughly 10-20 minutes (about 10k pairs, 3 epochs).
+seed: 42
+device: auto
+run_name: deberta-v3-base-verifier
+# DeBERTa-v3-base already trained on MNLI, FEVER-NLI and ANLI (184M parameters), so the
+# zero-shot baseline of configs/end_to_end.yaml is this same model before fine-tuning.
+base_model: MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli
+train_datasets: [scifact, climate_fever]
+val_datasets: [scifact, climate_fever]
+output_dir: models/checkpoints        # ignored by git
+log_dir: results/training
+
+unit: sentence                        # must match the unit used at evaluation time
+use_title: {scifact: false, climate_fever: true}
+
+negatives:                            # NOT_ENOUGH_INFO pairs per claim
+  gold_doc_other_sentences: 2         # non-rationale sentences of a gold abstract
+  cited_docs: true                    # SciFact cited documents that are not gold
+  bm25_docs: 2                        # top BM25 documents that are not gold
+  sentences_per_doc: 2                # sentences kept per negative document
+
+training:
+  epochs: 3
+  batch_size: 16
+  grad_accum: 1
+  lr: 2.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  max_length: 256
+  eval_batch_size: 64
+  fp16: true                          # bf16 if the GPU supports it, else fp16
+  class_weights: true                 # inverse label frequency in the loss
+
+lora:                                 # set enabled: true for the LoRA variant (ablation)
+  enabled: false
+  r: 16
+  alpha: 32
+  dropout: 0.1
+  target_modules: [query_proj, key_proj, value_proj]   # DeBERTa-v3 attention layers

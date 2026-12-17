@@ -1,0 +1,17 @@
+# Phase 7: error analysis.  Run with: make errors   (after make evaluate)
+seed: 42
+system: finetuned_rerank              # a system name of configs/end_to_end.yaml
+predictions_dir: results/end_to_end/predictions
+output_dir: results/error_analysis
+datasets: [scifact, climate_fever]
+splits: [val, test]                   # both, to have more than 100 errors to look at
+n_sample: 120                         # errors in errors_sample.csv for the manual categories
+n_examples: 3                         # examples per category in summary.md
+
+disputed:                             # what does the verifier do when the evidence disagrees?
+  enabled: true
+  end_to_end_config: configs/end_to_end.yaml
+  model: finetuned
+  fallback_model: zero_shot
+  k: 5
+  threshold: 0.5

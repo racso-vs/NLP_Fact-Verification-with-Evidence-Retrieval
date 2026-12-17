@@ -1,0 +1,38 @@
+# Optional ablation: same verifier, but only LoRA adapters are trained (course sessions 01-02).
+# Run with: make train-lora
+seed: 42
+device: auto
+run_name: deberta-v3-base-verifier-lora
+base_model: MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli
+train_datasets: [scifact, climate_fever]
+val_datasets: [scifact, climate_fever]
+output_dir: models/checkpoints
+log_dir: results/training
+
+unit: sentence
+use_title: {scifact: false, climate_fever: true}
+
+negatives:
+  gold_doc_other_sentences: 2
+  cited_docs: true
+  bm25_docs: 2
+  sentences_per_doc: 2
+
+training:
+  epochs: 3
+  batch_size: 16
+  grad_accum: 1
+  lr: 2.0e-4                          # LoRA usually needs a larger learning rate
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  max_length: 256
+  eval_batch_size: 64
+  fp16: true
+  class_weights: true
+
+lora:
+  enabled: true
+  r: 16
+  alpha: 32
+  dropout: 0.1
+  target_modules: [query_proj, key_proj, value_proj]

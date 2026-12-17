@@ -1,0 +1,56 @@
+# Phases 4-5: verification and end-to-end evaluation.  Run with: make evaluate
+# (python -m src.end_to_end --config configs/end_to_end.yaml)
+# Needs the phase 3 run files (make retrieval). Systems whose model does not exist yet
+# (the fine-tuned checkpoint before `make train`) are skipped with a message.
+seed: 42
+device: auto
+datasets: [scifact, climate_fever]
+splits: [val, test]                   # val: thresholds / learned aggregator; test: final numbers
+output_dir: results/end_to_end
+retrieval_runs: results/retrieval/runs
+nli_cache: results/cache/nli          # every (evidence, claim) probability is stored here
+bootstrap: 1000
+
+models:
+  zero_shot: MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli
+  finetuned: models/checkpoints/deberta-v3-base-verifier
+  finetuned_lora: models/checkpoints/deberta-v3-base-verifier-lora
+
+nli:
+  max_length: 256
+  batch_size: 32
+  fp16: true
+
+defaults:                              # every system uses these unless it overrides them
+  model: finetuned
+  retrieval: rerank                    # bm25 | dense | hybrid_wsum | hybrid_rrf | rerank
+  evidence: retrieved                  # retrieved | oracle (gold documents first)
+  k: 5                                 # documents read by the verifier
+  unit: sentence                       # sentence | passage
+  max_sentences: 5                     # sentences kept per document (null = all)
+  use_title: {scifact: false, climate_fever: true}
+  aggregation: max                     # max | mean | vote | learned
+  threshold: tune                      # a number, or tune on val
+
+systems:
+  # baselines without evidence
+  - {name: majority, type: majority}
+  - {name: claim_only, type: claim_only}
+  # zero-shot NLI (no fine-tuning)
+  - {name: zeroshot_bm25, model: zero_shot, retrieval: bm25}
+  - {name: zeroshot_rerank, model: zero_shot}
+  - {name: zeroshot_oracle, model: zero_shot, evidence: oracle}
+  # fine-tuned verifier
+  - {name: finetuned_bm25, retrieval: bm25}
+  - {name: finetuned_rerank}
+  - {name: finetuned_rerank_learned, aggregation: learned}
+  - {name: finetuned_oracle, evidence: oracle}
+  - {name: finetuned_lora_rerank, model: finetuned_lora}
+
+compare:                               # McNemar tests (same claims, paired)
+  - [finetuned_rerank, zeroshot_rerank]
+  - [finetuned_rerank, finetuned_bm25]
+  - [finetuned_rerank, finetuned_rerank_learned]
+  - [finetuned_rerank, claim_only]
+  - [finetuned_rerank, finetuned_lora_rerank]
+  - [zeroshot_rerank, zeroshot_bm25]

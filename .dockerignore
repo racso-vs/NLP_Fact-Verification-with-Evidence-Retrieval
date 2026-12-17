@@ -1,0 +1,13 @@
+.git
+.venv
+**/__pycache__
+**/.pytest_cache
+**/.ipynb_checkpoints
+.DS_Store
+data/raw/*
+data/processed/*/*.jsonl
+results/cache
+results/*/runs
+results/*/predictions
+models/checkpoints/*/adapter
+notebooks
