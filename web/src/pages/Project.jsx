@@ -17,6 +17,14 @@ export default function Project() {
         them separately, so we know where an error comes from.
       </p>
 
+      <section aria-label="Video">
+        <video className="film" controls preload="metadata" playsInline poster="/video/poster.jpg" width="1280" height="720">
+          <source src="/video/fact_verification_explained.mp4" type="video/mp4" />
+          <track kind="captions" src="/video/fact_verification_explained.vtt" srcLang="en" label="English" />
+        </video>
+        <p className="small">The project in three minutes, in English, with subtitles. The voice is synthetic.</p>
+      </section>
+
       <section>
         <h2>How a claim is checked</h2>
         <ol className="steps">
@@ -66,7 +74,7 @@ export default function Project() {
       <section className="block tint">
         <h2>Team and code</h2>
         <p>
-          Oscar Moulet and Louis, for the NLP course 2026 at CentraleSupélec and ESSEC. All the code, the
+          Louis Bettelli and Oscar Moulet, for the NLP course 2026 at CentraleSupélec and ESSEC. All the code, the
           configuration files and the results are in{" "}
           <a href={REPO} target="_blank" rel="noreferrer">the GitHub repository</a>.
         </p>

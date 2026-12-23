@@ -64,6 +64,7 @@ export default function Demo({ config, configError }) {
             <button type="submit" disabled={busy || !config}>{busy ? "Checking…" : "Check the claim"}</button>
           </div>
         </form>
+        {busy && <p className="waiting" role="status">Searching and reading. On our small online server this can take up to 40 seconds for a biomedical claim.</p>}
         {(error || configError) && <p className="error" role="alert">{error || configError}</p>}
 
       </section>
@@ -87,6 +88,9 @@ export default function Demo({ config, configError }) {
     </>
   );
 }
+
+// The document with the decisive sentence comes first, the others keep the order of the search.
+const isDecisive = (doc) => Number(doc.sentences.some((s) => s.decisive));
 
 function reason({ label, probs, threshold }) {
   const strongest = Math.max(probs.SUPPORTS, probs.REFUTES);
@@ -128,7 +132,7 @@ function Answer({ answer, model }) {
       <div className="evidence">
         <h3>What the system read</h3>
         <p className="small">The note next to each sentence is the opinion of the model on this sentence alone.</p>
-        {answer.documents.map((d) => <Document key={d.doc_id} doc={d} />)}
+        {[...answer.documents].sort((a, b) => isDecisive(b) - isDecisive(a)).map((d) => <Document key={d.doc_id} doc={d} />)}
       </div>
     </section>
   );

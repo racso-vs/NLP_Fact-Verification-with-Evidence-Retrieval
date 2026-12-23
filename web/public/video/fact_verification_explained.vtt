@@ -1,0 +1,154 @@
+WEBVTT
+
+00:00.700 --> 00:05.070
+To check a claim, you need two things: the right evidence, and a correct reading of it.
+
+00:05.390 --> 00:07.511
+If either one fails, the verdict is wrong.
+
+00:07.831 --> 00:11.265
+Our project builds both steps, and measures them separately.
+
+00:11.265 --> 00:15.787
+For each claim, the system answers: supported, refuted, or not enough evidence.
+
+00:16.687 --> 00:18.324
+We use two public datasets.
+
+00:18.644 --> 00:26.080
+SciFact has about eleven hundred biomedical claims, checked against 5,183 paper abstracts.
+
+00:26.400 --> 00:34.088
+Climate-FEVER has almost fourteen hundred claims about climate, checked against 5,240 Wikipedia sentences.
+
+00:34.408 --> 00:37.810
+We put both in one format, and removed five duplicate claims.
+
+00:37.810 --> 00:40.821
+Two of them would have leaked test data into training.
+
+00:41.721 --> 00:43.364
+The system works in four steps.
+
+00:43.684 --> 00:44.657
+First, search.
+
+00:44.657 --> 00:49.939
+BM25 matches words, embeddings match meaning, and we merge the two rankings.
+
+00:50.259 --> 00:51.234
+Second, re-rank.
+
+00:51.234 --> 00:56.901
+A cross-encoder reads the claim together with each of the top 50 documents, and we keep five.
+
+00:57.221 --> 00:57.961
+Third, read.
+
+00:57.961 --> 01:05.177
+A DeBERTa model takes the sentences one by one, and says if each one supports, refutes, or does not answer the claim.
+
+01:05.497 --> 01:06.336
+Fourth, decide.
+
+01:06.336 --> 01:10.365
+The most confident sentence gives the verdict, if it passes a threshold.
+
+01:10.685 --> 01:15.840
+We fine-tuned the model on 8,869 pairs of a claim and a sentence.
+
+01:15.840 --> 01:18.298
+It took 30 minutes on a laptop.
+
+01:19.198 --> 01:20.790
+Does the search work?
+
+01:20.790 --> 01:24.961
+On SciFact, the right document is usually near the top.
+
+01:24.961 --> 01:30.573
+The mean reciprocal rank goes from 0.79 with BM25 to 0.85 with re-ranking.
+
+01:30.893 --> 01:32.386
+Climate-FEVER is harder.
+
+01:32.386 --> 01:34.874
+The best method there only reaches 0.50.
+
+01:35.774 --> 01:40.214
+For the verdict, we use macro-F1, the average score over the three labels.
+
+01:40.534 --> 01:43.766
+Fine-tuning makes the biggest difference.
+
+01:43.766 --> 01:49.127
+SciFact goes from 0.45 to 0.71, and Climate-FEVER from 0.36 to 0.57.
+
+01:49.127 --> 01:52.359
+Both gains are statistically significant.
+
+01:52.679 --> 01:54.673
+What if the search were perfect?
+
+01:54.673 --> 01:59.222
+We gave the system the correct documents, and SciFact only moved to 0.74.
+
+01:59.542 --> 02:03.036
+So on SciFact, most errors come from reading, not from searching.
+
+02:03.936 --> 02:05.138
+But there is a catch.
+
+02:05.138 --> 02:10.746
+On Climate-FEVER, a simple model that never sees any evidence gets 60 percent of the claims right.
+
+02:11.066 --> 02:12.107
+So does our system.
+
+02:12.427 --> 02:15.102
+The wording of a claim already gives away a lot.
+
+02:15.102 --> 02:18.334
+On this test set, we cannot say that our system is better.
+
+02:19.234 --> 02:22.899
+We sorted all 232 errors with automatic rules.
+
+02:22.899 --> 02:27.440
+The largest group, 105 errors, is deciding without proof.
+
+02:27.760 --> 02:31.257
+Take this claim: statins increase blood cholesterol.
+
+02:31.257 --> 02:35.022
+The system answers: refuted, with 99 percent confidence.
+
+02:35.342 --> 02:39.719
+But the sentence it relied on is about effects that do not depend on cholesterol.
+
+02:39.719 --> 02:40.962
+It proves nothing here.
+
+02:41.282 --> 02:43.303
+That confidence is misleading.
+
+02:43.303 --> 02:51.726
+When the system is more than 80 percent sure, it is right 75 percent of the time on SciFact, and 64 percent on Climate-FEVER.
+
+02:52.626 --> 02:58.585
+The project comes with a website, where you can type a claim and see which sentences support or refute it.
+
+02:58.585 --> 03:01.565
+The code, the settings and the results are on GitHub.
+
+03:02.465 --> 03:03.547
+So, what did we learn?
+
+03:03.547 --> 03:06.401
+Training the reader helped more than improving the search.
+
+03:06.721 --> 03:10.393
+Simple baselines matter, because they show what a score is really worth.
+
+03:10.713 --> 03:14.600
+And the next step is to teach the system when to say: not enough evidence.

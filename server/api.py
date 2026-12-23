@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+import mimetypes
 import os
 import threading
 from contextlib import asynccontextmanager
@@ -33,6 +34,7 @@ from src.preprocessing import LABELS, PROCESSED_DIR, ROOT, read_jsonl
 from src.utils import load_config
 
 log = logging.getLogger("uvicorn.error")
+mimetypes.add_type("text/vtt", ".vtt")  # subtitles of the video, unknown on some systems
 DIST = ROOT / "web" / "dist"
 RESULTS = ROOT / "results"
 DATASETS = {
