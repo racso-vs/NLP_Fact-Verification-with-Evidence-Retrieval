@@ -218,3 +218,19 @@ def test_encode_pairs_with_a_claim_longer_than_max_length(tiny_models: dict[str,
     long_claim = " ".join(["polar bears"] * 40)  # 80 tokens > max_length
     enc = encode_pairs(tokenizer, ["sea ice", "coral"], [long_claim, "co2"], max_length=32)
     assert enc["input_ids"].shape == (2, 32)
+
+
+def test_build_units_keeps_required_gold_sentences() -> None:
+    from src.verification import gold_sentences
+
+    doc = {"doc_id": "long", "title": "T", "sentences": [
+        "Polar bears live on sea ice.", "Sea ice is melting.", "Polar bears hunt seals.",
+        "Results were significant (p < 0.05)."]}
+    claim = {"claim": "Polar bears live on sea ice.", "evidence": [{"doc_id": "long", "sent_ids": [3]}]}
+    by_id = {"long": doc}
+    plain = build_units(claim["claim"], [("long", 1.0)], by_id, k=1, max_sentences=2)
+    assert 3 not in [u["sent_ids"][0] for u in plain]          # dropped by word overlap
+    oracle = build_units(claim["claim"], [("long", 1.0)], by_id, k=1, max_sentences=2,
+                         required_sentences=gold_sentences(claim))
+    assert [u["sent_ids"][0] for u in oracle] == [0, 1, 3]   # gold kept, text order
+    assert gold_sentences({"evidence": []}) == {}

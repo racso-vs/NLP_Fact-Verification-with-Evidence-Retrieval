@@ -192,6 +192,7 @@ def build_units(
     unit: str = "sentence",
     max_sentences: int | None = 5,
     use_title: bool = False,
+    required_sentences: dict[str, set[int]] | None = None,
 ) -> list[dict[str, Any]]:
     """Evidence units from the ``k`` first documents of a ranking.
 
@@ -201,6 +202,11 @@ def build_units(
         max_sentences: sentences kept per document in sentence mode (see ``select_sentences``).
         use_title: put the title before the text (useful for the Wikipedia sentences of
             Climate-FEVER, whose title is the article name).
+        required_sentences: doc_id -> sentence ids that are always kept in sentence mode, on
+            top of the ``max_sentences`` selected ones. The oracle setting passes the gold
+            sentences here: without it, the word-overlap selection can drop them (it keeps
+            only about 72% of the SciFact gold sentences), and the "oracle" would not be
+            an upper bound.
 
     Returns:
         dicts with ``doc_id``, ``sent_ids``, ``text``, ``rank`` (of the document) and
@@ -217,9 +223,17 @@ def build_units(
             units.append({**base, "sent_ids": list(range(len(doc["sentences"]))),
                           "text": prefix + " ".join(doc["sentences"])})
         else:
-            for i in select_sentences(claim, doc["sentences"], max_sentences):
+            keep = set(select_sentences(claim, doc["sentences"], max_sentences))
+            keep |= {i for i in (required_sentences or {}).get(doc_id, set())
+                     if 0 <= i < len(doc["sentences"])}
+            for i in sorted(keep):
                 units.append({**base, "sent_ids": [i], "text": prefix + doc["sentences"][i]})
     return units
+
+
+def gold_sentences(claim: dict[str, Any]) -> dict[str, set[int]]:
+    """doc_id -> gold sentence ids of a claim (empty for NOT_ENOUGH_INFO)."""
+    return {ref["doc_id"]: set(ref["sent_ids"]) for ref in claim["evidence"]}
 
 
 def oracle_ranking(claim: dict[str, Any], ranking: Sequence[tuple[str, float]]) -> list[tuple[str, float]]:

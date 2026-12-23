@@ -33,8 +33,8 @@ from src.evaluation import (bootstrap_metric_ci, classification_metrics, evidenc
 from src.pipeline import decide, score_units
 from src.preprocessing import LABELS, PROCESSED_DIR, ROOT, read_jsonl, write_jsonl
 from src.utils import get_device, load_config, safe_name, set_seed, timer, write_json
-from src.verification import (CachedNLI, LearnedAggregator, NLIModel, build_units, oracle_ranking,
-                              tune_threshold, unit_features)
+from src.verification import (CachedNLI, LearnedAggregator, NLIModel, build_units, gold_sentences,
+                              oracle_ranking, tune_threshold, unit_features)
 
 Ranking = list[tuple[str, float]]
 BASELINES = ("majority", "claim_only")
@@ -150,9 +150,12 @@ class Runner:
             claims = self.data(dataset, sp)
             rankings = load_rankings(self.runs_dir, s["retrieval"], dataset, sp)
             ranks = [rankings[c["id"]] for c in claims]
-            if s.get("evidence", "retrieved") == "oracle":
+            oracle = s.get("evidence", "retrieved") == "oracle"
+            if oracle:
                 ranks = [oracle_ranking(c, r) for c, r in zip(claims, ranks)]
-            units[sp] = [build_units(c["claim"], r, by_id, k, unit, max_sent, use_title)
+            # oracle: the gold documents come first AND their gold sentences are always read
+            units[sp] = [build_units(c["claim"], r, by_id, k, unit, max_sent, use_title,
+                                     required_sentences=gold_sentences(c) if oracle else None)
                          for c, r in zip(claims, ranks)]
             with timer() as t:
                 probs[sp] = score_units(nli, [c["claim"] for c in claims], units[sp])
