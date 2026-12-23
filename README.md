@@ -15,7 +15,7 @@
 
 </div>
 
-**Try it online:** [fact-verification-843581081019.europe-west1.run.app](https://fact-verification-843581081019.europe-west1.run.app/) · **Report:** [report/report.pdf](report/report.pdf)
+**Try it online:** [fact-verification-843581081019.europe-west1.run.app](https://fact-verification-843581081019.europe-west1.run.app/) · **Report:** [report/report.pdf](report/report.pdf) · **Video (3 min):** [fact_verification_explained.mp4](web/public/video/fact_verification_explained.mp4)
 
 ---
 

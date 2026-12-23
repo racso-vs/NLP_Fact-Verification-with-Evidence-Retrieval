@@ -174,6 +174,7 @@ details > * + * { margin-top: 0.75rem; }
 .errors small { display: block; font-weight: 400; font-size: 0.9375rem; color: var(--soft); line-height: 1.35; }
 .errors .num { text-align: right; }
 .fill { display: block; height: 1rem; border-radius: 0 4px 4px 0; background: var(--blue); }
+.film { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .report-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.25rem 2rem; }
 .report-head + section { margin-top: 2rem; }
 .report-head .lead { margin-top: 0.75rem; }
