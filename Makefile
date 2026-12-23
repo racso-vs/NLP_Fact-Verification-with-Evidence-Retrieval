@@ -6,11 +6,14 @@ PYTHON ?= python3
 # Apple Silicon (MPS): run on the CPU the few operations the Mac GPU does not support yet,
 # instead of crashing. No effect on Linux / CUDA machines.
 export PYTORCH_ENABLE_MPS_FALLBACK := 1
+# Show the progress at once, also when the output goes through `tee`.
+export PYTHONUNBUFFERED := 1
 VENV   := .venv
+REGION ?= europe-west1
 PY     := $(VENV)/bin/python
 
 .PHONY: help install data preprocess scifact climate_fever bm25 models retrieval train train-lora \
-        evaluate ablations errors demo experiments docker-build docker-run test all clean
+        evaluate ablations errors demo experiments web web-build web-dev deploy docker-build docker-run test all clean
 
 help:  ## Show this list
 	@grep -E '^[a-z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -63,11 +66,24 @@ experiments: retrieval train evaluate ablations errors  ## Phases 3 to 7 in orde
 demo: $(PY)  ## Phase 8: Gradio demo on http://localhost:7860
 	$(PY) app.py
 
+web-build:  ## Website: build the React front end (needs Node 22)
+	cd web && npm ci && npm run build
+
+web: $(PY) web-build  ## Website on http://localhost:8000 (React + Python API)
+	$(PY) -m server.api
+
+web-dev:  ## Website: front end with live reload on :5173 (run the API in another terminal)
+	cd web && npm install && npm run dev
+
+deploy:  ## Website: put it online on Google Cloud Run (gcloud installed, project chosen)
+	gcloud run deploy fact-verification --source . --region $(REGION) --allow-unauthenticated \
+	  --memory 4Gi --cpu 2 --concurrency 8 --max-instances 1
+
 docker-build:  ## Build the demo image
 	docker build -t fact-verification .
 
-docker-run:  ## Run the demo image on http://localhost:7860
-	docker run --rm -p 7860:7860 fact-verification
+docker-run:  ## Run the demo image on http://localhost:8080
+	docker run --rm -p 8080:8080 fact-verification
 
 test: $(PY)  ## Run the unit tests
 	$(PY) -m pytest -q

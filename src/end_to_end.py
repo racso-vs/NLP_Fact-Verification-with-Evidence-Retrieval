@@ -112,7 +112,12 @@ class Runner:
         if key not in self._nli:
             path = self.model_path(key)
             model = self.nli_factory(path, self.config.get("nli", {}), self.device)
-            self._nli[key] = CachedNLI(model, self.cache_dir / f"{safe_name(path)}.jsonl")
+            cache = self.cache_dir / f"{safe_name(path)}.jsonl"
+            weights = Path(path) / "model.safetensors"
+            if cache.exists() and weights.exists() and weights.stat().st_mtime > cache.stat().st_mtime:
+                print(f"{path} was trained again: its cached probabilities are deleted")
+                cache.unlink()
+            self._nli[key] = CachedNLI(model, cache)
         return self._nli[key]
 
     def data(self, dataset: str, split: str) -> list[dict[str, Any]]:

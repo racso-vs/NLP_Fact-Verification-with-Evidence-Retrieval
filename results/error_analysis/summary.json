@@ -1,0 +1,159 @@
+{
+ "system": "finetuned_rerank",
+ "splits": [
+  "val",
+  "test"
+ ],
+ "n_errors": 232,
+ "n_sample": 120,
+ "datasets": {
+  "scifact": {
+   "n_claims": 461,
+   "n_errors": 127,
+   "categories": {
+    "overclaim": 59,
+    "too_cautious": 32,
+    "wrong_polarity": 32,
+    "retrieval_miss": 4
+   },
+   "flag_rate_errors": {
+    "negation": 0.11,
+    "number": 0.346,
+    "long_claim": 0.031,
+    "multi_doc_gold": 0.016,
+    "low_confidence": 0.087
+   },
+   "flag_rate_correct": {
+    "negation": 0.105,
+    "number": 0.407,
+    "long_claim": 0.009,
+    "multi_doc_gold": 0.042,
+    "low_confidence": 0.042
+   },
+   "accuracy_by_length": {
+    "<10": {
+     "n": 139,
+     "accuracy": 0.691
+    },
+    "10-19": {
+     "n": 274,
+     "accuracy": 0.741
+    },
+    "20-29": {
+     "n": 47,
+     "accuracy": 0.723
+    },
+    "30+": {
+     "n": 1,
+     "accuracy": 1.0
+    }
+   },
+   "calibration": [
+    {
+     "bin": "0.4-0.6",
+     "n": 25,
+     "mean_confidence": 0.534,
+     "accuracy": 0.56
+    },
+    {
+     "bin": "0.6-0.8",
+     "n": 38,
+     "mean_confidence": 0.693,
+     "accuracy": 0.553
+    },
+    {
+     "bin": "0.8-1.0",
+     "n": 398,
+     "mean_confidence": 0.961,
+     "accuracy": 0.751
+    }
+   ],
+   "ece": 0.1945
+  },
+  "climate_fever": {
+   "n_claims": 277,
+   "n_errors": 105,
+   "categories": {
+    "too_cautious": 21,
+    "overclaim": 46,
+    "retrieval_miss": 27,
+    "wrong_polarity": 11
+   },
+   "flag_rate_errors": {
+    "negation": 0.152,
+    "number": 0.562,
+    "long_claim": 0.267,
+    "multi_doc_gold": 0.267,
+    "low_confidence": 0.21
+   },
+   "flag_rate_correct": {
+    "negation": 0.215,
+    "number": 0.413,
+    "long_claim": 0.244,
+    "multi_doc_gold": 0.547,
+    "low_confidence": 0.145
+   },
+   "accuracy_by_length": {
+    "<10": {
+     "n": 33,
+     "accuracy": 0.606
+    },
+    "10-19": {
+     "n": 107,
+     "accuracy": 0.654
+    },
+    "20-29": {
+     "n": 96,
+     "accuracy": 0.604
+    },
+    "30+": {
+     "n": 41,
+     "accuracy": 0.585
+    }
+   },
+   "calibration": [
+    {
+     "bin": "0.0-0.2",
+     "n": 9,
+     "mean_confidence": 0.167,
+     "accuracy": 0.667
+    },
+    {
+     "bin": "0.2-0.4",
+     "n": 18,
+     "mean_confidence": 0.293,
+     "accuracy": 0.5
+    },
+    {
+     "bin": "0.4-0.6",
+     "n": 20,
+     "mean_confidence": 0.477,
+     "accuracy": 0.5
+    },
+    {
+     "bin": "0.6-0.8",
+     "n": 17,
+     "mean_confidence": 0.719,
+     "accuracy": 0.588
+    },
+    {
+     "bin": "0.8-1.0",
+     "n": 213,
+     "mean_confidence": 0.966,
+     "accuracy": 0.643
+    }
+   ],
+   "ece": 0.2877
+  }
+ },
+ "disputed": {
+  "model": "finetuned",
+  "n": 154,
+  "predicted": {
+   "REFUTES": 39,
+   "SUPPORTS": 71,
+   "NOT_ENOUGH_INFO": 44
+  },
+  "mean_confidence": 0.888
+ }
+}

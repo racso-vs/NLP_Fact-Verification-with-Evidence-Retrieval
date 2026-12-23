@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import math
 import random
+import time
 from collections import Counter
 from pathlib import Path
 from typing import Any, Sequence
@@ -176,7 +177,10 @@ def train(config: dict[str, Any], processed_dir: Path = PROCESSED_DIR) -> dict[s
     print(f"train pairs: {len(train_pairs)} {dict(counts)}, val pairs: {len(val_pairs)}")
 
     tokenizer = AutoTokenizer.from_pretrained(config["base_model"])
-    model = AutoModelForSequenceClassification.from_pretrained(config["base_model"])
+    # The base checkpoint is stored in float16 and recent transformers versions keep that type.
+    # Training must be in float32: in float16, AdamW's epsilon (1e-8) becomes 0 and every
+    # weight is NaN after one step. On cuda, autocast below still gives the fp16/bf16 speed.
+    model = AutoModelForSequenceClassification.from_pretrained(config["base_model"]).float()
     order = label_order(model.config.id2label)
 
     lora_cfg = config.get("lora", {}) or {}
@@ -228,6 +232,8 @@ def train(config: dict[str, Any], processed_dir: Path = PROCESSED_DIR) -> dict[s
     out_dir = ROOT / config.get("output_dir", "models/checkpoints") / config["run_name"]
     history: list[dict[str, Any]] = []
     best_f1 = -1.0
+    log_every = max(len(loader) // 10, 1)
+    started = time.perf_counter()
     with timer() as total:
         for epoch in range(1, epochs + 1):
             model.train()
@@ -247,8 +253,20 @@ def train(config: dict[str, Any], processed_dir: Path = PROCESSED_DIR) -> dict[s
                     scaler.update()
                     scheduler.step()
                     optimizer.zero_grad()
-                running += loss.item() * accum
+                loss_value = loss.item() * accum
+                if not math.isfinite(loss_value):
+                    raise RuntimeError(f"the loss is {loss_value} at epoch {epoch}, step {step}: "
+                                       "training stopped, no checkpoint saved for this epoch")
+                running += loss_value
                 n_batches += 1
+                if device == "mps" and step % 50 == 0:
+                    torch.mps.empty_cache()  # the lengths change at every batch: give memory back
+                if step % log_every == 0:
+                    done = (epoch - 1) * len(loader) + step
+                    elapsed = time.perf_counter() - started
+                    left = elapsed / done * (epochs * len(loader) - done) / 60
+                    print(f"epoch {epoch}/{epochs}, step {step}/{len(loader)}, "
+                          f"loss {running / n_batches:.3f}, about {left:.0f} min left", flush=True)
             preds = predict_pairs(model, tokenizer, val_pairs, order, device,
                                   tcfg.get("max_length", 256), tcfg.get("eval_batch_size", 64))
             m = classification_metrics([LABELS[l] for _, _, l in val_pairs], [LABELS[p] for p in preds])
@@ -264,7 +282,7 @@ def train(config: dict[str, Any], processed_dir: Path = PROCESSED_DIR) -> dict[s
     if lora_cfg.get("enabled"):
         from peft import PeftModel
 
-        base = AutoModelForSequenceClassification.from_pretrained(config["base_model"])
+        base = AutoModelForSequenceClassification.from_pretrained(config["base_model"]).float()
         merged = PeftModel.from_pretrained(base, out_dir / "adapter").merge_and_unload()
         merged.save_pretrained(out_dir)
 

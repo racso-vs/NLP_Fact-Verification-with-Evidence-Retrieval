@@ -1,0 +1,102 @@
+{
+ "scifact_val: finetuned_rerank vs zeroshot_rerank": {
+  "a_only_correct": 60,
+  "b_only_correct": 17,
+  "p_value": 1e-06
+ },
+ "scifact_val: finetuned_rerank vs finetuned_bm25": {
+  "a_only_correct": 8,
+  "b_only_correct": 8,
+  "p_value": 1.0
+ },
+ "scifact_val: finetuned_rerank vs finetuned_rerank_learned": {
+  "a_only_correct": 2,
+  "b_only_correct": 6,
+  "p_value": 0.289062
+ },
+ "scifact_val: finetuned_rerank vs claim_only": {
+  "a_only_correct": 58,
+  "b_only_correct": 25,
+  "p_value": 0.000378
+ },
+ "scifact_val: zeroshot_rerank vs zeroshot_bm25": {
+  "a_only_correct": 10,
+  "b_only_correct": 9,
+  "p_value": 1.0
+ },
+ "scifact_test: finetuned_rerank vs zeroshot_rerank": {
+  "a_only_correct": 100,
+  "b_only_correct": 19,
+  "p_value": 0.0
+ },
+ "scifact_test: finetuned_rerank vs finetuned_bm25": {
+  "a_only_correct": 12,
+  "b_only_correct": 10,
+  "p_value": 0.831812
+ },
+ "scifact_test: finetuned_rerank vs finetuned_rerank_learned": {
+  "a_only_correct": 9,
+  "b_only_correct": 8,
+  "p_value": 1.0
+ },
+ "scifact_test: finetuned_rerank vs claim_only": {
+  "a_only_correct": 117,
+  "b_only_correct": 31,
+  "p_value": 0.0
+ },
+ "scifact_test: zeroshot_rerank vs zeroshot_bm25": {
+  "a_only_correct": 20,
+  "b_only_correct": 23,
+  "p_value": 0.760792
+ },
+ "climate_fever_val: finetuned_rerank vs zeroshot_rerank": {
+  "a_only_correct": 43,
+  "b_only_correct": 17,
+  "p_value": 0.001066
+ },
+ "climate_fever_val: finetuned_rerank vs finetuned_bm25": {
+  "a_only_correct": 18,
+  "b_only_correct": 12,
+  "p_value": 0.361595
+ },
+ "climate_fever_val: finetuned_rerank vs finetuned_rerank_learned": {
+  "a_only_correct": 5,
+  "b_only_correct": 7,
+  "p_value": 0.774414
+ },
+ "climate_fever_val: finetuned_rerank vs claim_only": {
+  "a_only_correct": 40,
+  "b_only_correct": 20,
+  "p_value": 0.013489
+ },
+ "climate_fever_val: zeroshot_rerank vs zeroshot_bm25": {
+  "a_only_correct": 13,
+  "b_only_correct": 11,
+  "p_value": 0.83882
+ },
+ "climate_fever_test: finetuned_rerank vs zeroshot_rerank": {
+  "a_only_correct": 39,
+  "b_only_correct": 7,
+  "p_value": 2e-06
+ },
+ "climate_fever_test: finetuned_rerank vs finetuned_bm25": {
+  "a_only_correct": 18,
+  "b_only_correct": 15,
+  "p_value": 0.728332
+ },
+ "climate_fever_test: finetuned_rerank vs finetuned_rerank_learned": {
+  "a_only_correct": 6,
+  "b_only_correct": 2,
+  "p_value": 0.289062
+ },
+ "climate_fever_test: finetuned_rerank vs claim_only": {
+  "a_only_correct": 24,
+  "b_only_correct": 24,
+  "p_value": 1.0
+ },
+ "climate_fever_test: zeroshot_rerank vs zeroshot_bm25": {
+  "a_only_correct": 12,
+  "b_only_correct": 10,
+  "p_value": 0.831812
+ }
+}

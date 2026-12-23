@@ -4,10 +4,14 @@
 **/.pytest_cache
 **/.ipynb_checkpoints
 .DS_Store
+experiments.log
 data/raw/*
-data/processed/*/*.jsonl
 results/cache
+results/*/cache
 results/*/runs
 results/*/predictions
 models/checkpoints/*/adapter
+models/checkpoints/*-lora
 notebooks
+web/node_modules
+web/dist

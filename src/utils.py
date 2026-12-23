@@ -34,8 +34,28 @@ def set_seed(seed: int) -> None:
         torch.cuda.manual_seed_all(seed)
 
 
+def _macos_major() -> int:
+    """Major macOS version (14 for Sonoma, 15 for Sequoia), 0 when not on a Mac."""
+    import platform
+
+    release = platform.mac_ver()[0]
+    try:
+        return int(release.split(".")[0]) if release else 0
+    except ValueError:
+        return 0
+
+
 def get_device(name: str | None = "auto") -> str:
-    """``"auto"`` -> cuda if available, then mps (Apple GPU), else cpu."""
+    """``"auto"`` -> cuda if available, then mps (Apple GPU), else cpu.
+
+    The environment variable ``DEVICE`` (cpu, cuda, mps) overrides every config.
+    Recent PyTorch builds call Metal functions that only exist from macOS 15, and crash the
+    whole process on macOS 14 (``-[MPSNDArray arrayViewWithShape:strides:]: unrecognized
+    selector``). So on macOS 14 or older, "auto" uses the CPU instead of the Mac GPU.
+    """
+    forced = os.environ.get("DEVICE")
+    if forced:
+        return forced
     if name and name != "auto":
         return name
     try:
@@ -45,7 +65,9 @@ def get_device(name: str | None = "auto") -> str:
     if torch.cuda.is_available():
         return "cuda"
     if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
-        return "mps"
+        if _macos_major() >= 15:
+            return "mps"
+        print("macOS < 15: the Mac GPU (MPS) is not usable with this PyTorch, using the CPU")
     return "cpu"
 
 

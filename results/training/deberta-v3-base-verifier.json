@@ -1,0 +1,87 @@
+{
+ "run_name": "deberta-v3-base-verifier",
+ "base_model": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+ "device": "mps",
+ "checkpoint": "models/checkpoints/deberta-v3-base-verifier",
+ "n_train_pairs": 8869,
+ "train_label_counts": {
+  "NOT_ENOUGH_INFO": 6240,
+  "REFUTES": 755,
+  "SUPPORTS": 1874
+ },
+ "n_val_pairs": 1738,
+ "trainable_parameters": 184424451,
+ "total_parameters": 184424451,
+ "best_val_pair_macro_f1": 0.7442,
+ "minutes": 30.49,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 0.6989,
+   "val_pair_accuracy": 0.836,
+   "val_pair_macro_f1": 0.7359
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.3952,
+   "val_pair_accuracy": 0.8303,
+   "val_pair_macro_f1": 0.7337
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.2254,
+   "val_pair_accuracy": 0.8383,
+   "val_pair_macro_f1": 0.7442
+  }
+ ],
+ "config": {
+  "seed": 42,
+  "device": "auto",
+  "run_name": "deberta-v3-base-verifier",
+  "base_model": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+  "train_datasets": [
+   "scifact",
+   "climate_fever"
+  ],
+  "val_datasets": [
+   "scifact",
+   "climate_fever"
+  ],
+  "output_dir": "models/checkpoints",
+  "log_dir": "results/training",
+  "unit": "sentence",
+  "use_title": {
+   "scifact": false,
+   "climate_fever": true
+  },
+  "negatives": {
+   "gold_doc_other_sentences": 2,
+   "cited_docs": true,
+   "bm25_docs": 2,
+   "sentences_per_doc": 2
+  },
+  "training": {
+   "epochs": 3,
+   "batch_size": 4,
+   "grad_accum": 4,
+   "lr": 2e-05,
+   "weight_decay": 0.01,
+   "warmup_ratio": 0.1,
+   "max_length": 256,
+   "eval_batch_size": 16,
+   "fp16": true,
+   "class_weights": true
+  },
+  "lora": {
+   "enabled": false,
+   "r": 16,
+   "alpha": 32,
+   "dropout": 0.1,
+   "target_modules": [
+    "query_proj",
+    "key_proj",
+    "value_proj"
+   ]
+  }
+ }
+}
