@@ -1,0 +1,260 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,booktabs,graphicx,xcolor,enumitem,titlesec,textcomp,tikz}
+\usetikzlibrary{positioning}
+\usepackage{float}\graphicspath{{figures/}{screens/}}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\definecolor{blue}{HTML}{1F4FD1}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue]{hyperref}
+\hypersetup{pdftitle={Fact Verification with Evidence Retrieval},pdfauthor={Louis Bettelli, Oscar Moulet}}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.1em}{0.35em}
+\titlespacing*{\subsection}{0pt}{0.8em}{0.25em}
+\setlength{\parskip}{0.35em}\setlength{\parindent}{0pt}
+\setlist{nosep,leftmargin=1.3em}
+\usepackage[font=small,skip=4pt]{caption}
+\newcommand{\claim}[1]{\emph{``#1''}}
+\begin{document}
+{\LARGE\bfseries Fact Verification with Evidence Retrieval\par}
+\vspace{0.35em}
+Louis Bettelli and Oscar Moulet\\
+{\small NLP final project, CentraleSup\'elec and ESSEC, December 2026\\ Website: \href{https://fact-verification-843581081019.europe-west1.run.app/}{fact-verification-843581081019.europe-west1.run.app}\\ Code: \href{https://github.com/racso-vs/NLP_Fact-Verification-with-Evidence-Retrieval}{github.com/racso-vs/NLP\_Fact-Verification-with-Evidence-Retrieval}}
+
+\vspace{0.4em}
+\begin{quote}\small
+\textbf{Abstract.} We built a system that receives a claim, searches for evidence in a collection of documents, and answers that the claim is supported, refuted, or that there is not enough evidence. We tested it on SciFact (biomedical claims) and Climate-FEVER (climate claims). After fine-tuning a DeBERTa model, the macro-F1 on the test set goes from 0.446 to 0.713 on SciFact and from 0.364 to 0.567 on Climate-FEVER. However, on Climate-FEVER a simple model that never reads the evidence has the same accuracy as our system, and almost half of our correct ``supported'' and ``refuted'' answers there use a sentence that the annotators did not choose. We explain these errors and the strange results we found. The system can be tested on our website.
+\end{quote}
+
+\section{Introduction and related work}
+Checking a claim is made of two problems. First we have to find the right passage in thousands of documents, and then we have to understand what this passage says about the claim. If the search fails, a good reader cannot help, and the opposite is also true. This is why we measured the two parts separately.
+
+In this project we compared five ways to search, we trained a model to read the evidence, and we tried to understand its errors and not only its score. We also made a website where everyone can try the system and see what it read.
+
+FEVER \cite{fever} made this task popular with claims written from Wikipedia. SciFact \cite{scifact} uses claims written by experts and abstracts of papers, and Climate-FEVER \cite{climate} uses real claims found on the internet. For the search, BM25 \cite{bm25} compares words, Sentence-BERT \cite{sbert} compares sentence embeddings, and reciprocal rank fusion \cite{rrf} merges two rankings. A cross-encoder can then re-order the first results \cite{rerank}. To read the evidence, a common method is to use a natural language inference (NLI) model, and MultiVerS \cite{multivers} showed that the full abstract can also help. Finally, Schuster et al. \cite{schuster} found that models can guess many FEVER labels from the claim alone. This last point was very important for our results.
+
+\section{Data and method}
+\subsection{Data}
+\begin{table}[H]\centering\small
+\caption{The two datasets after our preparation. Labels: supported / refuted / not enough evidence.}
+\begin{tabular}{lcc}\toprule
+& SciFact & Climate-FEVER\\\midrule
+Collection & 5,183 abstracts & 5,240 Wikipedia sentences\\
+Median length of a document & 192 words & 25 words\\
+Median length of a claim & 12 words & 19 words\\
+Training claims & 265 / 138 / 241 & 522 / 202 / 379\\
+Validation claims & 66 / 35 / 60 & 66 / 26 / 48\\
+Test claims & 124 / 64 / 112 & 65 / 25 / 47\\\bottomrule
+\end{tabular}\end{table}
+We converted the two datasets to one format with three labels. For SciFact, our test is the official development set, because the official test has no labels. Climate-FEVER has no official split, so we made one (80 / 10 / 10). We put aside its 154 disputed claims, where the evidence disagrees, and we removed 5 repeated claims in total, because the same text could be in training and in test. In both datasets ``refuted'' is the rarest label (about 20\%), so we use macro-F1 as our main metric, where each label counts the same.
+
+\begin{figure}[H]\centering\small
+\begin{tikzpicture}[b/.style={draw=blue!40,fill=blue!6,rounded corners=3pt,align=center,minimum height=1.15cm,inner xsep=6pt},a/.style={->,>=stealth,thick,blue}]
+\node[b](c){Claim};\node[b,right=.55cm of c](s){Search\\BM25 + embeddings};\node[b,right=.55cm of s](r){Rank again\\cross-encoder};\node[b,right=.55cm of r](n){Read\\DeBERTa, by sentence};\node[b,right=.55cm of n](d){Decide\\best sentence};
+\draw[a](c)--(s);\draw[a](s)--(r);\draw[a](r)--(n);\draw[a](n)--(d);
+\end{tikzpicture}
+\caption{The main system. The verdict is ``not enough evidence'' if no sentence passes the threshold.}\end{figure}
+
+\subsection{Search}
+We compared BM25, embeddings (all-MiniLM-L6-v2), two ways to combine them, and a cross-encoder (ms-marco-MiniLM-L-6-v2) that re-orders the first 50 results. The weight between BM25 and the embeddings was chosen on the validation set (Figure~\ref{f:alpha}). In both datasets the best value is in the middle, so words and embeddings find different things. Around the best value the score changes very little, so the exact value is not very important. The main system merges the two rankings, re-orders them with the cross-encoder, and keeps 5 documents.
+\begin{figure}[H]\centering\includegraphics{alpha.pdf}
+\caption{Choice of the weight for the hybrid search, on the validation claims.}\label{f:alpha}\end{figure}
+
+
+\subsection{Reading and verdict}
+In each document we take the 5 sentences that share the most words with the claim. An NLI model reads each sentence with the claim, and the most convincing sentence gives the verdict if its probability is higher than a threshold. We chose the threshold on the validation set. The model is DeBERTa-v3-base \cite{deberta}, already trained on NLI data \cite{laurer}. We fine-tuned it on 8,869 pairs of a claim and a sentence from both datasets. In 6,240 of them the sentence is on the same topic but does not answer the claim, so the model can learn to say ``not enough evidence''. 
+
+\subsection{Training}
+We trained for 3 epochs with 16 pairs per update, a learning rate of $2\cdot10^{-5}$ and a maximum of 256 tokens. The rare labels have more weight in the loss. It took 30 minutes on a MacBook Pro (M3 Pro, 18 GB). Figure~\ref{f:training} shows how the training went. The loss goes down during the three epochs, with a clear step at the beginning of each one, because the model sees again pairs that it already knows. But the validation score almost does not move after the first epoch (0.736, 0.734, 0.744). So the model learns most of the task in 10 minutes, and after that it mostly memorizes. We kept the third epoch because it has the best score, but the difference is very small and more epochs would probably not help.
+\begin{figure}[H]\centering\includegraphics{training.pdf}
+\caption{Training of the verifier. Left: average loss for each group of 221 steps. Right: scores on the 1,738 validation pairs after each epoch.}\label{f:training}\end{figure}
+
+\section{Results}
+\subsection{Search}
+\begin{table}[H]\centering\small
+\caption{Search on the test sets. MRR is 1 when the first correct document is in first position.}
+\begin{tabular}{lcccc}\toprule
+& \multicolumn{2}{c}{SciFact} & \multicolumn{2}{c}{Climate-FEVER}\\
+Method & MRR (95\% interval) & Recall@10 & MRR (95\% interval) & Recall@10\\\midrule
+BM25 & 0.789 (0.740--0.840) & 0.912 & 0.391 (0.313--0.477) & 0.463\\
+Embeddings & 0.735 (0.682--0.786) & 0.912 & 0.399 (0.322--0.478) & 0.508\\
+Both, weighted scores & 0.838 (0.794--0.882) & 0.960 & \textbf{0.497} (0.419--0.580) & 0.578\\
+Both, merged ranks & 0.819 (0.773--0.865) & 0.950 & 0.465 (0.388--0.553) & 0.542\\
+Both, then cross-encoder & \textbf{0.854} (0.811--0.894) & \textbf{0.961} & 0.455 (0.377--0.541) & \textbf{0.600}\\\bottomrule
+\end{tabular}\end{table}
+Combining words and embeddings gives a higher score than each one alone. SciFact is easier, because claims and abstracts share many technical words. On Climate-FEVER all the sentences talk about similar subjects, so it is hard to find the right one. Figure~\ref{f:recall} shows how many correct documents we find when we keep more of them. For SciFact, 5 documents are already enough (0.928). For Climate-FEVER we only have 0.465 with 5 documents, and even with 50 we do not reach 0.8. Each Climate-FEVER claim can also have up to 5 gold sentences, so it is normal that the recall is lower at the beginning.
+\begin{figure}[H]\centering\includegraphics{recall.pdf}
+\caption{Share of the gold documents found on the test sets when we keep more documents.}\label{f:recall}\end{figure}
+
+
+\subsection{Verdict}
+\begin{figure}[H]\centering\includegraphics{verdict.pdf}
+\caption{Macro-F1 of the verdict on the test sets, with 95\% bootstrap intervals.}\label{f:verdict}\end{figure}
+
+
+Fine-tuning is what helps the most (Figure~\ref{f:verdict}). With the same search, the trained model is right on 100 SciFact claims where the first model is wrong, and the opposite happens only 19 times (39 against 7 on Climate-FEVER). Both differences are significant with a McNemar test ($p<0.001$). If we give the gold documents to the system, SciFact only goes from 0.713 to 0.735, so the search is no longer the main problem there.
+
+Figure~\ref{f:answers} shows what changed in the answers. Before training, the model answered ``refuted'' for 181 of the 300 SciFact claims, when only 64 are really refuted. After training it is 83, and the distribution looks much more like the correct labels. Table~\ref{t:class} says the same in another way. For ``refuted'' on SciFact, the precision goes from 0.30 to 0.61, and for ``supported'' the recall goes from 0.30 to 0.73.
+\begin{figure}[H]\centering\includegraphics{answers.pdf}
+\caption{Number of times each answer is given on the test claims (main system).}\label{f:answers}\end{figure}
+
+\begin{table}[H]\centering\small
+\caption{Scores for each label on the test sets, before and after training (P: precision, R: recall).}\label{t:class}
+\begin{tabular}{llccc@{\hspace{2em}}ccc}\toprule
+& & \multicolumn{3}{c}{Before training} & \multicolumn{3}{c}{After training}\\
+Dataset & Label & P & R & F1 & P & R & F1\\\midrule
+SciFact & Supported & 0.84 & 0.30 & 0.44 & 0.77 & 0.73 & 0.75\\
+& Refuted & 0.30 & 0.86 & 0.45 & 0.61 & 0.80 & 0.69\\
+& Not enough evidence & 0.56 & 0.38 & 0.45 & 0.74 & 0.65 & 0.69\\\midrule
+Climate-FEVER & Supported & 0.67 & 0.25 & 0.36 & 0.71 & 0.74 & 0.72\\
+& Refuted & 0.27 & 0.56 & 0.36 & 0.48 & 0.56 & 0.52\\
+& Not enough evidence & 0.33 & 0.43 & 0.37 & 0.50 & 0.43 & 0.46\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{table}[H]\centering\small
+\caption{McNemar tests on the test sets. We count the claims where only one of the two systems is right.}
+\begin{tabular}{llccc}\toprule
+Dataset & Main system compared with & Only main right & Only other right & $p$\\\midrule
+SciFact & same system before training & 100 & 19 & $<0.001$\\
+& BM25 search & 12 & 10 & 0.83\\
+& claim only, no evidence & 117 & 31 & $<0.001$\\\midrule
+Climate-FEVER & same system before training & 39 & 7 & $<0.001$\\
+& BM25 search & 18 & 15 & 0.73\\
+& claim only, no evidence & 24 & 24 & 1.00\\\bottomrule
+\end{tabular}\end{table}
+
+\subsection{Choice of the threshold and ablations}
+The threshold decides when the system is allowed to say ``supported'' or ``refuted''. Figure~\ref{f:threshold} shows the scores we had on the validation set. On SciFact the curve is flat, so the choice (0.55) is not important. On Climate-FEVER the score goes up when the system is more careful, and we chose 0.85. This is a first sign that the model is too confident on this dataset.
+\begin{figure}[H]\centering\includegraphics{threshold.pdf}
+\caption{Macro-F1 on the validation sets for each threshold. The orange circle is the value we chose.}\label{f:threshold}\end{figure}
+
+
+\begin{table}[H]\centering\small
+\caption{Ablations on SciFact (macro-F1). We change one choice and keep the rest of the main system.}
+\begin{tabular}{llcc@{\hspace{2.2em}}llcc}\toprule
+Choice & Value & Val. & Test & Choice & Value & Val. & Test\\\midrule
+Main system & & 0.722 & 0.713 & Text read & whole abstract & 0.582 & 0.542\\
+Search & BM25 & 0.721 & 0.706 & Decision & average & 0.715 & 0.691\\
+Documents & 1 & 0.704 & 0.693 & Decision & vote & 0.714 & 0.688\\
+Documents & 10 & 0.723 & 0.671 & Decision & small trained model & 0.745 & 0.709\\\bottomrule
+\end{tabular}\end{table}
+
+Reading one sentence at a time is much better than reading the whole abstract. We think this is partly because the model was trained on single sentences, and because long abstracts are cut at 256 tokens, so the comparison is not completely fair for abstracts. The other choices change the score by a few points only, which is inside the intervals. For example, the small trained model (a logistic regression on the scores of the sentences) has the best validation score, but it is not better on the test.
+
+Figure~\ref{f:reading} shows what happens when the system reads more. With one document or one sentence it misses evidence. With 3 or 5 it is stable, and with 10 documents the score goes down a little on SciFact (0.671). We think that when the model reads more sentences, there is a higher chance that one of them looks convincing and is wrong, because only the strongest sentence decides.
+\begin{figure}[H]\centering\includegraphics{reading.pdf}
+\caption{Effect of the quantity of text read, on the test sets.}\label{f:reading}\end{figure}
+
+
+\section{Error analysis}
+The main system makes 127 errors on 461 SciFact claims and 105 errors on 277 Climate-FEVER claims (validation and test together). Table~\ref{t:cat} comes from automatic rules that compare the answer with the labels and the gold documents. The manual annotation of a sample of 120 errors is not finished, so the types described below are examples and we do not give their frequency.
+
+\begin{table}[H]\centering\small
+\setlength{\tabcolsep}{4.5pt}\caption{Errors by category, validation and test together.}\label{t:cat}
+\begin{tabular}{llrr}\toprule
+Category & Meaning & SciFact & Climate-FEVER\\\midrule
+Decided without proof & gold label is ``not enough evidence'' & 59 (46\%) & 46 (44\%)\\
+Too careful & gold document read, answer ``not enough evidence'' & 32 (25\%) & 21 (20\%)\\
+Opposite answer & supported instead of refuted, or the reverse & 32 (25\%) & 11 (10\%)\\
+Search missed it & no gold document was read & 4 (3\%) & 27 (26\%)\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{table}[H]\centering\small
+\caption{Correct labels (rows) and answers of the main system (columns) on the test sets.}
+\begin{tabular}{lccc@{\hspace{2.5em}}ccc}\toprule
+& \multicolumn{3}{c}{SciFact} & \multicolumn{3}{c}{Climate-FEVER}\\
+& Supported & Refuted & Not enough & Supported & Refuted & Not enough\\\midrule
+Supported & \textbf{91} & 14 & 19 & \textbf{48} & 5 & 12\\
+Refuted & 6 & \textbf{51} & 7 & 3 & \textbf{14} & 8\\
+Not enough evidence & 21 & 18 & \textbf{73} & 17 & 10 & \textbf{20}\\\bottomrule
+\end{tabular}\end{table}
+
+\subsection*{Same topic, but no answer}
+The biggest category is when the system decides and it should not. For \claim{Statins increase blood cholesterol}, it answered ``refuted'' with a sentence about effects of statins that do not depend on cholesterol. For \claim{Schmittner finds low climate sensitivity}, it used a sentence about other estimates of climate sensitivity, which does not say what Schmittner found. The model sees the same subject and a different value, and it takes this for a contradiction.
+
+\subsection*{Numbers and units}
+The claim \claim{Global sea level rose about 8 inches in the last century} was refuted with 96\% confidence by a sentence that says 16 to 21 cm (6.3 to 8.3 inches), which in fact supports it. In the same way, \claim{1/2000 in UK have abnormal PrP positivity} was refuted by a sentence that gives 493 per million, and this is almost exactly 1 in 2000. It seems that the model compares the numbers as text and does not convert them. In Climate-FEVER, 56\% of the errors are on claims with a number, against 41\% of the correct answers. We do not see this on SciFact (35\% against 41\%). Figure~\ref{f:inches} shows this error on our website. Two sentences that give almost the same number as the claim are read as contradictions.
+\begin{figure}[H]\centering\includegraphics[width=0.7\textwidth]{inches.jpg}
+\caption{The sea level error on our website. The sentence says 7.7 inches, the claim says about 8 inches, and the model answers ``refuted''.}\label{f:inches}\end{figure}
+
+
+\subsection*{Direction of an effect}
+For \claim{Cytochrome c is transferred from cytosol to the mitochondrial intermembrane space during apoptosis}, the evidence describes the release of cytochrome c from the mitochondria, so the movement is in the other direction, but the system answered ``supported''. In \claim{Gpr124 suppresses BBB breakdown}, the abstract says that removing Gpr124 causes the breakdown. This supports the claim, but it needs one step of reasoning, and the system answered ``refuted''.
+
+\subsection*{Vocabulary and background knowledge}
+The claim \claim{NR5A2 does not play a role in development of endometrial tissues} is refuted by an abstract that uses two names for the same protein (Lrh-1 and NR5A2) and speaks about ``decidualization'', which is a change of the endometrium. The system did not make the link and answered ``not enough evidence''. There are also two claims with the same words except ``increase'' and ``reduce'' survival of neurons infected by West Nile virus. The same abstract supports one and refutes the other, but it only says that these genes had antiviral effects. A reader understands that this helps the neurons to survive, and the system answered ``not enough evidence'' for both claims.
+
+\subsection*{Labels that we can discuss}
+\claim{Obesity decreases life quality} has the label ``not enough evidence'', but the system found an abstract that says extreme obesity is associated with an impairment of psychosocial functioning. In SciFact the annotators only read the abstracts cited for the claim, and our system searches in all of them, so it can find evidence they did not see. Some of our ``decided without proof'' errors are maybe not real errors.
+
+\subsection*{The confidence is too high}
+When the system is more than 80\% confident, its average confidence is 96\% on SciFact but it is right 75\% of the time (97\% and 64\% on Climate-FEVER). This is a known problem of neural networks \cite{guo}, and it means that the percentage in our demo should not be read as a probability of being right. In Figure~\ref{f:calibration}, a good model would follow the dashed line. On Climate-FEVER our line is almost flat, so the confidence gives nearly no information. On the 154 disputed claims, the system still chose ``supported'' or ``refuted'' for 110 of them, with an average confidence of 89\%.
+\begin{figure}[H]\centering\includegraphics{calibration.pdf}
+\caption{Confidence and real success rate of the main system, validation and test together. The numbers are the claims in each group.}\label{f:calibration}\end{figure}
+
+
+\section{What we found strange}
+\subsection*{A model without evidence is as good as ours on Climate-FEVER}
+A TF-IDF model that only reads the claim has an accuracy of 0.599 on the test set, exactly like our main system. Each one is right on 24 claims where the other is wrong. This means that the words of a claim already say a lot about its label, as Schuster et al. saw on FEVER. On this test set we cannot say that our system is better. On SciFact the difference is clear (0.717 against 0.430).
+
+\subsection*{Correct answers with the wrong evidence}
+On Climate-FEVER, the system gives the correct label to 62 supported or refuted test claims, but it uses a gold sentence for only 33 of them (53\%). On SciFact it is 123 of 142 (87\%). Also, when no gold sentence was read at all, it is still right for 21 of 32 Climate-FEVER claims. Several sentences can say the same thing, so this is not always a mistake, but the label alone makes the system look better than it is.
+
+\subsection*{A better search does not change the verdict much}
+The cross-encoder finds more evidence than BM25, but the verdicts are not significantly different ($p=0.83$ on SciFact and $p=0.73$ on Climate-FEVER). It also had the best MRR on the Climate-FEVER validation set, and not on the test set. With about 90 claims with evidence in each one, choosing between close systems is partly luck.
+
+\subsection*{The first model said ``refuted'' too often}
+We saw this in Figure~\ref{f:answers}, and it surprised us because this model was already trained on NLI and fact-checking data. Two sentences about different experiments look like a contradiction for a general NLI model, and we think a big part of our gain comes from correcting this.
+
+\subsection*{Training and test share documents}
+We checked that no claim is in two splits, but not the documents. 168 of the 300 SciFact test claims cite an abstract that is also cited in training, and the accuracy is higher for them (0.750 against 0.674). We see the same on Climate-FEVER for claims with gold evidence (0.784 for 37 claims, against 0.623 for 53). We cannot prove that this is the cause, but the score on completely new documents may be lower.
+
+\subsection*{Three mistakes in our own code}
+The model file is stored in 16 bits, and training in this format gave \texttt{nan} from the first epoch, so we changed to 32 bits. In the experiment with gold documents, our selection of sentences removed 28\% of the gold sentences of SciFact, so it was not a real upper limit. The ``average'' rule had 0.203 because the list of thresholds we tried started too high, and it has 0.691 after the correction. None of them stopped the program or gave an error message, so we learned that the evaluation code has to be checked as much as the model.
+
+\section{The website}
+We made a website to use the system, with a React page and a Python API, on Google Cloud Run. The user writes a claim or chooses an example, and selects the collection (Figure~\ref{f:home}). The page then shows the verdict and every sentence that the model read, with its opinion next to it (Figure~\ref{f:refuted}). For us this is the most useful part, because the user can check the evidence and does not have to trust the verdict. The website also has a page with the project, the results and this report.
+\begin{figure}[H]\centering\includegraphics[width=0.62\textwidth]{home.jpg}
+\caption{Home page of the website.}\label{f:home}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.7\textwidth]{refuted.jpg}
+\caption{Answer for a claim of the test set. The model read 25 sentences, and the annotators gave the same label.}\label{f:refuted}\end{figure}
+
+To stay simple, the website searches with BM25 and the cross-encoder only, so its answers can be a little different from the ones we evaluated. We tested it online with the claims of Table~\ref{t:live}. The six examples of the home page are correct. We chose them before we had the results of the trained model, but six claims are not enough to measure anything. The answers are slow, because the server has no GPU: about 3 to 9 seconds for climate claims, and 17 to 39 seconds for biomedical claims, where there are 25 sentences to read.
+
+\begin{table}[H]\centering\small
+\caption{Claims tested on the online website, on 23 December 2026.}\label{t:live}
+\begin{tabular}{p{9.9cm}llr}\toprule
+Claim & Correct label & Answer & Time\\\midrule
+Scientists retracted claim that sea levels are rising. & refuted & refuted & 9 s\\
+Arctic land stores about twice as much carbon as the atmosphere. & supported & supported & 3 s\\
+Seventeen of the 18 warmest years have occurred since 2000. & not enough & not enough & 4 s\\
+ALDH1 expression is associated with poorer prognosis in breast cancer. & supported & supported & 22 s\\
+ALDH1 expression is associated with better breast cancer outcomes. & refuted & refuted & 18 s\\
+Arterioles have a larger lumen diameter than venules. & not enough & not enough & 17 s\\
+Global sea level rose about 8 inches in the last century. & supported & refuted & 7 s\\
+1/2000 in UK have abnormal PrP positivity. & supported & refuted & 39 s\\
+The Eiffel Tower is in Paris. (our own claim) & none & not enough & 3 s\\\bottomrule
+\end{tabular}\end{table}
+
+\section{Limits and conclusion}
+The test sets are small, so the intervals are wide, and we ran many comparisons, so one small $p$-value alone is not a strong proof. Climate-FEVER has no real collection: we search only in the sentences shown to the annotators, which is easier than all of Wikipedia. We trained with one random seed, and we did not run the LoRA version that we had prepared.
+
+What we learned is that the training of the reader matters more than the search method, and that one good score is not enough to trust a system. If we continue this project, we would first split the data by document, then add pairs with numbers and units to the training, correct the confidence, and let the model read several sentences together.
+
+{\small
+\begin{thebibliography}{99}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+\bibitem{fever} J. Thorne et al. FEVER: a Large-scale Dataset for Fact Extraction and VERification. NAACL, 2018.
+\bibitem{scifact} D. Wadden et al. Fact or Fiction: Verifying Scientific Claims. EMNLP, 2020.
+\bibitem{climate} T. Diggelmann et al. CLIMATE-FEVER: A Dataset for Verification of Real-World Climate Claims. arXiv, 2020.
+\bibitem{bm25} S. Robertson, H. Zaragoza. The Probabilistic Relevance Framework: BM25 and Beyond. 2009.
+\bibitem{sbert} N. Reimers, I. Gurevych. Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks. EMNLP, 2019.
+\bibitem{rrf} G. Cormack et al. Reciprocal Rank Fusion Outperforms Condorcet and Individual Rank Learning Methods. SIGIR, 2009.
+\bibitem{rerank} R. Nogueira, K. Cho. Passage Re-ranking with BERT. arXiv, 2019.
+\bibitem{multivers} D. Wadden et al. MultiVerS: Improving Scientific Claim Verification with Weak Supervision and Full-Document Context. Findings of NAACL, 2022.
+\bibitem{schuster} T. Schuster et al. Towards Debiasing Fact Verification Models. EMNLP, 2019.
+\bibitem{deberta} P. He et al. DeBERTaV3: Improving DeBERTa using ELECTRA-Style Pre-Training with Gradient-Disentangled Embedding Sharing. ICLR, 2023.
+\bibitem{laurer} M. Laurer et al. Less Annotating, More Classifying. Political Analysis, 2024.
+\bibitem{guo} C. Guo et al. On Calibration of Modern Neural Networks. ICML, 2017.
+\end{thebibliography}}
+\end{document}

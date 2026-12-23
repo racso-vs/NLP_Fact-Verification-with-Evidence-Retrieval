@@ -24,6 +24,11 @@ results/cache/
 web/node_modules/
 web/dist/
 experiments.log
+report/*.aux
+report/*.log
+report/*.fls
+report/*.fdb_latexmk
+report/*.out
 
 # Models and caches
 models/checkpoints/
@@ -31,3 +36,6 @@ models/checkpoints/
 *.safetensors
 .cache/
 .DS_Store
+
+# Copies made by the Claude app
+Claude outputs/

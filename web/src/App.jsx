@@ -3,6 +3,7 @@ import { getConfig } from "./api.js";
 import { REPO } from "./labels.js";
 import Demo from "./pages/Demo.jsx";
 import Project from "./pages/Project.jsx";
+import Report from "./pages/Report.jsx";
 import Results from "./pages/Results.jsx";
 import Run from "./pages/Run.jsx";
 
@@ -10,6 +11,7 @@ const PAGES = [
   { path: "", name: "Check a claim", page: Demo },
   { path: "project", name: "The project", page: Project },
   { path: "results", name: "Data and results", page: Results },
+  { path: "report", name: "Report", page: Report },
   { path: "run", name: "Run it yourself", page: Run },
 ];
 const currentPath = () => window.location.hash.replace(/^#\/?/, "");

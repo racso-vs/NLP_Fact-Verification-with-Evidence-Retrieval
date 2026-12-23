@@ -66,7 +66,7 @@ export default function Project() {
       <section className="block tint">
         <h2>Team and code</h2>
         <p>
-          Oscar Moulet and Louis, for the NLP course 2026 at CentraleSupélec and ESSEC. All the code, the
+          Louis Bettelli and Oscar Moulet, for the NLP course 2026 at CentraleSupélec and ESSEC. All the code, the
           configuration files and the results are in{" "}
           <a href={REPO} target="_blank" rel="noreferrer">the GitHub repository</a>.
         </p>

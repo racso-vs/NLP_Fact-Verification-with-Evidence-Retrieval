@@ -301,7 +301,7 @@ const MISTAKES = {
     { claim: "Macrolides have no protective effect against myocardial infarction.", gold: "supported", answer: "refuted",
       why: "It used a sentence about another drug, abciximab, that has an effect. The topic is close, but it is not the same medicine." },
     { claim: "NR5A2 does not play a role in development of endometrial tissues.", gold: "refuted", answer: "not enough evidence",
-      why: "It read the correct abstract, but this abstract calls the protein Lrh-1, which is another name of NR5A2. The system did not make the link." },
+      why: "It read the correct abstract, but this abstract uses two names for the same protein and speaks about decidualization, a change of the endometrium. The system did not make the link." },
   ],
   climate_fever: [
     { claim: "The contribution of waste heat to the global climate is 0.028 W/m2.", gold: "supported", answer: "refuted",

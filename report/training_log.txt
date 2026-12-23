@@ -1,0 +1,33 @@
+epoch 1/3, step 221/2218, loss 1.307, about 30 min left
+epoch 1/3, step 442/2218, loss 1.012, about 28 min left
+epoch 1/3, step 663/2218, loss 0.905, about 27 min left
+epoch 1/3, step 884/2218, loss 0.850, about 26 min left
+epoch 1/3, step 1105/2218, loss 0.798, about 25 min left
+epoch 1/3, step 1326/2218, loss 0.772, about 24 min left
+epoch 1/3, step 1547/2218, loss 0.753, about 23 min left
+epoch 1/3, step 1768/2218, loss 0.733, about 22 min left
+epoch 1/3, step 1989/2218, loss 0.715, about 21 min left
+epoch 1/3, step 2210/2218, loss 0.700, about 20 min left
+{'epoch': 1, 'train_loss': 0.6989, 'val_pair_accuracy': 0.836, 'val_pair_macro_f1': 0.7359}
+epoch 2/3, step 221/2218, loss 0.436, about 20 min left
+epoch 2/3, step 442/2218, loss 0.421, about 19 min left
+epoch 2/3, step 663/2218, loss 0.427, about 17 min left
+epoch 2/3, step 884/2218, loss 0.418, about 16 min left
+epoch 2/3, step 1105/2218, loss 0.412, about 15 min left
+epoch 2/3, step 1326/2218, loss 0.409, about 14 min left
+epoch 2/3, step 1547/2218, loss 0.404, about 13 min left
+epoch 2/3, step 1768/2218, loss 0.399, about 12 min left
+epoch 2/3, step 1989/2218, loss 0.401, about 11 min left
+epoch 2/3, step 2210/2218, loss 0.395, about 10 min left
+{'epoch': 2, 'train_loss': 0.3952, 'val_pair_accuracy': 0.8303, 'val_pair_macro_f1': 0.7337}
+epoch 3/3, step 221/2218, loss 0.166, about 9 min left
+epoch 3/3, step 442/2218, loss 0.243, about 8 min left
+epoch 3/3, step 663/2218, loss 0.241, about 7 min left
+epoch 3/3, step 884/2218, loss 0.240, about 6 min left
+epoch 3/3, step 1105/2218, loss 0.241, about 5 min left
+epoch 3/3, step 1326/2218, loss 0.236, about 4 min left
+epoch 3/3, step 1547/2218, loss 0.236, about 3 min left
+epoch 3/3, step 1768/2218, loss 0.232, about 2 min left
+epoch 3/3, step 1989/2218, loss 0.227, about 1 min left
+epoch 3/3, step 2210/2218, loss 0.226, about 0 min left
+{'epoch': 3, 'train_loss': 0.2254, 'val_pair_accuracy': 0.8383, 'val_pair_macro_f1': 0.7442}

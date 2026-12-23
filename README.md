@@ -15,6 +15,8 @@
 
 </div>
 
+**Try it online:** [fact-verification-843581081019.europe-west1.run.app](https://fact-verification-843581081019.europe-west1.run.app/) · **Report:** [report/report.pdf](report/report.pdf)
+
 ---
 
 ## Table of Contents
@@ -390,6 +392,7 @@ limited to one instance to keep the cost under control.
 .
 ├── app.py                        # Gradio demo (phase 8)
 ├── server/api.py                 # Python API of the website
+├── report/                       # report (LaTeX and PDF), `make report`
 ├── web/                          # website: React + Vite
 ├── Dockerfile, .dockerignore     # CPU image of the demo
 ├── Makefile                      # one command per phase (make help)
@@ -450,7 +453,7 @@ limited to one instance to keep the cost under control.
 | Name | Role |
 |---|---|
 | Oscar Moulet | _to be defined_ |
-| Louis _(surname)_ | _to be defined_ |
+| Louis Bettelli | _to be defined_ |
 
 ---
 

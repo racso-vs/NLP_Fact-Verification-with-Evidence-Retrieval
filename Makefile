@@ -13,7 +13,7 @@ REGION ?= europe-west1
 PY     := $(VENV)/bin/python
 
 .PHONY: help install data preprocess scifact climate_fever bm25 models retrieval train train-lora \
-        evaluate ablations errors demo experiments web web-build web-dev deploy docker-build docker-run test all clean
+        evaluate ablations errors demo experiments report web web-build web-dev deploy docker-build docker-run test all clean
 
 help:  ## Show this list
 	@grep -E '^[a-z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -65,6 +65,12 @@ experiments: retrieval train evaluate ablations errors  ## Phases 3 to 7 in orde
 
 demo: $(PY)  ## Phase 8: Gradio demo on http://localhost:7860
 	$(PY) app.py
+
+report: $(PY)  ## Report: report/report.pdf, and its pages for the website (LaTeX and poppler needed)
+	$(PY) report/figures.py
+	cd report && latexmk -pdf -interaction=nonstopmode report.tex && latexmk -c
+	rm -rf web/public/report && mkdir -p web/public/report && cp report/report.pdf web/public/report/
+	pdftoppm -r 110 -png report/report.pdf web/public/report/page
 
 web-build:  ## Website: build the React front end (needs Node 22)
 	cd web && npm ci && npm run build
