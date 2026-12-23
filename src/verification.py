@@ -320,10 +320,19 @@ def aggregate(probs: np.ndarray, rule: str = "max", threshold: float = 0.5) -> t
 
 def tune_threshold(
     unit_probs: Sequence[np.ndarray], gold: Sequence[int], rule: str,
-    grid: Iterable[float] = tuple(np.round(np.arange(0.3, 0.96, 0.05), 2)),
+    grid: Iterable[float] | None = None,
 ) -> tuple[float, list[dict[str, float]]]:
-    """Threshold with the best macro-F1 on these (validation) claims."""
+    """Threshold with the best macro-F1 on these (validation) claims.
+
+    The default grid goes from 0.3 to 0.95. For ``mean`` it also has smaller values: most of
+    the sentences read are neutral, so the average of SUPPORTS or REFUTES is always low.
+    """
     from src.evaluation import classification_metrics
+
+    if grid is None:
+        grid = np.round(np.arange(0.3, 0.96, 0.05), 2)
+        if rule == "mean":
+            grid = np.concatenate([np.round(np.arange(0.02, 0.3, 0.02), 2), grid])
 
     curve = []
     for t in grid:

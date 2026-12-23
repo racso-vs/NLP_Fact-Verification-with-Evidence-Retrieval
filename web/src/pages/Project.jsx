@@ -58,6 +58,7 @@ export default function Project() {
           <li>It does not search the web. A true claim gets "not enough evidence" if our documents do not talk about it.</li>
           <li>The verdict describes the documents, not the truth. "Supported" means that one sentence we found agrees with the claim.</li>
           <li>One strong sentence is enough to decide, so a sentence read out of its context can give a wrong verdict.</li>
+          <li>It is often too sure of itself. The percentages in the demo are higher than its real success rate.</li>
           <li>It only works in English, on climate and biomedical claims.</li>
         </ul>
       </section>

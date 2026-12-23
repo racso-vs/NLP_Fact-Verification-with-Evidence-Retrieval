@@ -126,6 +126,13 @@ table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nu
 caption { text-align: left; color: var(--soft); font-size: 0.9375rem; padding-block: 0.5rem; }
 th, td { text-align: left; font-weight: 400; padding: 0.5rem 1.5rem 0.5rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 thead th, th[scope="rowgroup"] { font-weight: 600; }
+.kept th, .kept td { background: var(--tint); font-weight: 600; }
+.kept th { padding-left: 0.75rem; }
+.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1.5rem 2.5rem; }
+.findings dt { font-weight: 600; font-size: 1.125rem; }
+.findings dd { margin-top: 0.25rem; }
+.mistakes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
+.mistakes article { background: var(--tint); border-radius: 10px; padding: 1.125rem 1.25rem; display: grid; gap: 0.625rem; align-content: start; }
 .confusion { width: auto; }
 .confusion .right { font-weight: 700; background: var(--panel); padding-left: 0.75rem; }
 .confusion td { padding-left: 0.75rem; }

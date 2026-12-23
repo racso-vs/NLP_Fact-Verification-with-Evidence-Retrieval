@@ -290,33 +290,48 @@ representative examples.
 
 ### Results
 
-**Retrieval (phase 2, BM25 baseline, test split).** Run with `make bm25`. Only claims with
-gold evidence are evaluated (`SUPPORTS` / `REFUTES`). Settings in `configs/bm25.yaml`:
-k1 = 0.9, b = 0.4, title indexed with the text, short stopword list without negations.
+All the numbers are on the test splits, with 95% bootstrap intervals. The full tables are in
+`results/<phase>/`, and the website shows them with explanations.
 
-| Dataset | Claims | MRR (95% CI) | Recall@1 | Recall@5 | Recall@10 | Recall@50 | Hit@10 |
-|---|---|---|---|---|---|---|---|
-| SciFact | 188 | 0.789 (0.740-0.840) | 0.696 | 0.862 | 0.912 | 0.951 | 0.926 |
-| Climate-FEVER | 90 | 0.391 (0.313-0.477) | 0.132 | 0.381 | 0.463 | 0.615 | 0.633 |
+**Retrieval** (claims with gold evidence: 188 for SciFact, 90 for Climate-FEVER).
 
-BM25 already works well on SciFact, where claims and abstracts share a lot of technical
-words. On Climate-FEVER it is much weaker, even though the corpus is small: every claim comes
-with 5 candidate sentences that were pre-selected because they are close to it, so the gold
-sentences and the distractors use almost the same words. We expect dense retrieval and the
-re-ranker to help much more there. On the validation split, indexing the title gave about
-+0.04 MRR on Climate-FEVER, and the other settings changed less than the noise of a split of
-about 100 claims.
+| Retriever | SciFact MRR | SciFact Recall@10 | Climate-FEVER MRR | Climate-FEVER Recall@10 |
+|---|---|---|---|---|
+| BM25 | 0.789 (0.740-0.840) | 0.912 | 0.391 (0.313-0.477) | 0.463 |
+| Dense | 0.735 (0.682-0.786) | 0.912 | 0.399 (0.322-0.478) | 0.508 |
+| Hybrid, weighted scores | 0.838 (0.794-0.882) | 0.960 | 0.497 (0.419-0.580) | 0.578 |
+| Hybrid, reciprocal rank fusion | 0.819 (0.773-0.865) | 0.950 | 0.465 (0.388-0.553) | 0.542 |
+| Hybrid + cross-encoder | 0.854 (0.811-0.894) | 0.961 | 0.455 (0.377-0.541) | 0.600 |
 
-**End to end.**
+**Verdict, macro-F1** (300 claims for SciFact, 137 for Climate-FEVER).
 
-| System | Recall@k | Label accuracy | Macro-F1 |
-|---|---|---|---|
-| BM25 + baseline verifier | _TBD_ | _TBD_ | _TBD_ |
-| Zero-shot NLI | _TBD_ | _TBD_ | _TBD_ |
-| Dense + verifier | _TBD_ | _TBD_ | _TBD_ |
-| Hybrid + re-ranker + verifier | _TBD_ | _TBD_ | _TBD_ |
+| System | SciFact | Climate-FEVER |
+|---|---|---|
+| Most frequent label | 0.195 (0.176-0.213) | 0.214 (0.186-0.238) |
+| Claim only (TF-IDF), no evidence | 0.398 (0.343-0.451) | 0.551 (0.452-0.639) |
+| Zero-shot NLI, BM25 | 0.459 (0.402-0.515) | 0.342 (0.261-0.420) |
+| Zero-shot NLI, re-ranked | 0.446 (0.388-0.505) | 0.364 (0.280-0.440) |
+| Zero-shot NLI, oracle documents | 0.485 (0.422-0.544) | 0.375 (0.290-0.451) |
+| Fine-tuned, BM25 | 0.706 (0.651-0.756) | 0.530 (0.437-0.611) |
+| **Fine-tuned, re-ranked (main system)** | 0.713 (0.660-0.765) | 0.567 (0.478-0.647) |
+| Fine-tuned, learned aggregation | 0.709 (0.658-0.763) | 0.534 (0.447-0.612) |
+| Fine-tuned, oracle documents | 0.735 (0.684-0.784) | 0.592 (0.503-0.671) |
 
-*Results will be filled in once experiments are complete.*
+**What we learned**
+
+- Fine-tuning the verifier is what helps most, and the gain is significant on both datasets
+  (McNemar, p < 0.001).
+- On SciFact, giving the gold documents adds only 0.02, and 4 of the 127 errors are retrieval
+  misses. The remaining errors come from the verifier.
+- The better retrievers find more evidence, but the final verdict does not change
+  significantly between BM25 and the re-ranked hybrid (p = 0.83 and p = 0.73).
+- Reading sentence by sentence is much better than reading whole abstracts (0.713 against
+  0.542 on SciFact).
+- On Climate-FEVER, the claim-only baseline has the same accuracy as our system (0.599,
+  McNemar p = 1.0). The words of the claims already give a lot of information about the
+  label, and the test set is small, so we cannot say that our system is better there.
+- The model is too confident: above 80% confidence, it is right 75% of the time on SciFact
+  and 64% on Climate-FEVER (validation and test together).
 
 ---
 
@@ -406,15 +421,16 @@ limited to one instance to keep the cost under control.
 
 - [x] Download and explore both datasets
 - [x] BM25 baseline and retrieval metrics
-- [x] Dense and hybrid retrieval *(code ready, to run on the GPU)*
-- [x] Cross-encoder re-ranking *(code ready, to run on the GPU)*
-- [x] Verifier fine-tuning and aggregation rules *(code ready, to run on the GPU)*
-- [x] End-to-end evaluation and significance tests *(code ready)*
-- [x] Ablations and hyperparameter study *(code ready)*
+- [x] Dense and hybrid retrieval
+- [x] Cross-encoder re-ranking
+- [x] Verifier fine-tuning and aggregation rules
+- [x] End-to-end evaluation and significance tests
+- [x] Ablations and hyperparameter study
 - [ ] Error analysis: code ready, the manual categories of `errors_sample.csv` are to fill
 - [x] Gradio demo
 - [x] Dockerfile and unit tests
-- [ ] Run all experiments on the GPU and fill the results tables
+- [x] Run all experiments and fill the results tables
+- [x] Website (React + Python API)
 - [ ] Technical report and video presentation
 
 ---

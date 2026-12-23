@@ -73,6 +73,16 @@ def test_results_are_read_when_they_exist(tmp_path: Path) -> None:
     assert load_results(tmp_path)["retrieval"]["scifact"]["bm25"]["mrr"] == 0.8
 
 
+def test_training_log_is_sent_without_its_config(tmp_path: Path) -> None:
+    folder = tmp_path / "training"
+    folder.mkdir()
+    (folder / "deberta-v3-base-verifier.json").write_text(json.dumps(
+        {"minutes": 32.5, "history": [{"epoch": 1}], "config": {"device": "mps"}}))
+    training = load_results(tmp_path)["training"]
+    assert training["minutes"] == 32.5 and training["history"] == [{"epoch": 1}]
+    assert "config" not in training
+
+
 def test_source_urls() -> None:
     assert source_url("climate_fever", {"title": "Sea level rise"}).endswith("/wiki/Sea_level_rise")
     assert source_url("scifact", {"doc_id": "4983"}).endswith("CorpusID:4983")

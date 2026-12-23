@@ -124,3 +124,29 @@ def test_ablations(e2e_setup: dict) -> None:
     assert table["tiny"]["evidence"]["oracle"]["test_macro_f1"] == 1.0
     md = (root / "results" / "ablations" / "ablations.md").read_text()
     assert "| tiny | k | 2 (base) |" in md
+
+
+def test_cache_is_dropped_after_a_new_training(e2e_setup: dict) -> None:
+    import os
+
+    e2e, config, root = e2e_setup["e2e"], e2e_setup["config"], e2e_setup["root"]
+    checkpoint = root / "models" / "checkpoints" / "mine"
+    checkpoint.mkdir(parents=True)
+    weights = checkpoint / "model.safetensors"
+    weights.write_text("v1")
+    config["models"]["finetuned"] = "models/checkpoints/mine"
+    pair = [("Polar bears live on sea ice.", "Polar bears live on ice.")]
+
+    def new_runner():  # type: ignore[no-untyped-def]
+        return e2e.Runner(config, e2e_setup["processed_dir"], e2e_setup["factory"]).nli("finetuned")
+
+    os.utime(weights, (1, 1))
+    first = new_runner()
+    first.predict_proba(pair)
+    again = new_runner()
+    again.predict_proba(pair)
+    assert again.n_computed == 0
+    os.utime(weights, (4e9, 4e9))  # trained again, after the cache was written
+    retrained = new_runner()
+    retrained.predict_proba(pair)
+    assert retrained.n_computed == 1

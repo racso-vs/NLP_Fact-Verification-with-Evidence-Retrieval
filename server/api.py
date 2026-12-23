@@ -112,10 +112,16 @@ def load_results(results_dir: Path = RESULTS) -> dict[str, Any]:
         out = {d: read(results_dir / folder / f"{d}_test.json") for d in DATASETS}
         return out if all(out.values()) else None
 
+    training = read(results_dir / "training" / "deberta-v3-base-verifier.json")
+    if training:
+        keep = ("base_model", "n_train_pairs", "train_label_counts", "n_val_pairs",
+                "total_parameters", "minutes", "history")
+        training = {k: training.get(k) for k in keep}
     ablations = read(results_dir / "ablations" / "ablations.json")
     errors = read(results_dir / "error_analysis" / "summary.json")
     return {
         "retrieval": per_dataset("retrieval"),
+        "training": training,
         "end_to_end": per_dataset("end_to_end"),
         "significance": read(results_dir / "end_to_end" / "significance.json"),
         "ablations": ablations["results"] if ablations else None,

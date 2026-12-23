@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getResults } from "../api.js";
-import { LABELS } from "../labels.js";
+import { LABELS, percent } from "../labels.js";
 
 const DATASETS = { climate_fever: "Climate-FEVER", scifact: "SciFact" };
 const CARDS = [
@@ -70,6 +70,8 @@ export default function Results() {
       {error && <p className="error" role="alert">{error}</p>}
       {results && (
         <>
+          <Findings results={results} />
+          <Training data={results.training} />
           <div className="switch" role="group" aria-label="Dataset shown in the results">
             {Object.entries(DATASETS).map(([id, name]) => (
               <button key={id} type="button" aria-pressed={dataset === id} onClick={() => setDataset(id)}>{name}</button>
@@ -79,7 +81,7 @@ export default function Results() {
           <Verification data={results.end_to_end?.[dataset]} name={DATASETS[dataset]}
             significance={results.significance} dataset={dataset} />
           <Ablations data={results.ablations?.[dataset]} />
-          <Errors data={results.errors?.datasets?.[dataset]} />
+          <Errors data={results.errors?.datasets?.[dataset]} dataset={dataset} />
         </>
       )}
     </div>
@@ -113,6 +115,68 @@ function IntervalPlot({ rows, label }) {
 }
 
 const byName = (data, names) => Object.keys(names).filter((k) => data[k]);
+
+/* The main lessons, with the numbers read from the result files. */
+function Findings({ results }) {
+  const e = results.end_to_end;
+  if (!e?.scifact.finetuned_rerank || !e.climate_fever.finetuned_rerank || !results.ablations) return null;
+  const [sci, cli] = [e.scifact, e.climate_fever];
+  const unit = results.ablations.scifact.unit;
+  const items = [
+    ["Training made the biggest difference",
+      `The macro-F1 on test goes from ${f3(sci.zeroshot_rerank.macro_f1)} to ${f3(sci.finetuned_rerank.macro_f1)} on SciFact, and from ${f3(cli.zeroshot_rerank.macro_f1)} to ${f3(cli.finetuned_rerank.macro_f1)} on Climate-FEVER. Both differences are significant.`],
+    ["On SciFact, the search is not the problem",
+      `If we give the correct documents to the system, it only goes from ${f3(sci.finetuned_rerank.macro_f1)} to ${f3(sci.finetuned_oracle.macro_f1)}. Most errors come from reading, not from searching.`],
+    ["It is better to read sentence by sentence",
+      `On SciFact, the score is ${f3(unit.sentence.test_macro_f1)} with single sentences and ${f3(unit.passage.test_macro_f1)} with the whole abstract.`],
+    ["Climate-FEVER is still difficult",
+      `A model that never reads the evidence gets ${percent(cli.claim_only.accuracy)} of the claims right, and our system gets ${percent(cli.finetuned_rerank.accuracy)}. So the words of a claim already say a lot about its label, and we cannot say that our system is better on this test set.`],
+  ];
+  return (
+    <section className="block">
+      <h2>What we learned</h2>
+      <dl className="findings">{items.map(([t, text]) => <div key={t}><dt>{t}</dt><dd>{text}</dd></div>)}</dl>
+    </section>
+  );
+}
+
+function Training({ data }) {
+  if (!data) return <section className="block"><h2>How did the training go?</h2><Pending what="The training log is" command="make train" /></section>;
+  const best = data.history.reduce((a, b) => (b.val_pair_macro_f1 > a.val_pair_macro_f1 ? b : a));
+  const counts = data.train_label_counts;
+  return (
+    <section className="block">
+      <h2>How did the training go?</h2>
+      <p>
+        We fine-tuned a DeBERTa model ({Math.round(data.total_parameters / 1e6)} million parameters) on both datasets together, in{" "}
+        {Math.round(data.minutes)} minutes on a MacBook Pro. It learns from pairs of a claim and one sentence.
+      </p>
+      <dl className="facts">
+        <div><dt>training pairs</dt><dd>{data.n_train_pairs.toLocaleString("en")}</dd></div>
+        <div><dt>validation pairs</dt><dd>{data.n_val_pairs.toLocaleString("en")}</dd></div>
+        <div><dt>best macro-F1 on these pairs</dt><dd>{f3(best.val_pair_macro_f1)}</dd></div>
+      </dl>
+      <div className="scroll"><table>
+        <caption>One epoch is one pass over all the training pairs. We keep the epoch with the best macro-F1.</caption>
+        <thead><tr><th scope="col">Epoch</th><th scope="col">Training loss</th><th scope="col">Accuracy, validation</th><th scope="col">Macro-F1, validation</th></tr></thead>
+        <tbody>{data.history.map((h) => (
+          <tr key={h.epoch} className={h === best ? "kept" : undefined}><th scope="row">{h.epoch}{h === best && ", the one we keep"}</th>
+            <td>{f3(h.train_loss)}</td><td>{f3(h.val_pair_accuracy)}</td><td>{f3(h.val_pair_macro_f1)}</td></tr>
+        ))}</tbody>
+      </table></div>
+      <aside className="how">
+        <h3>How to read it</h3>
+        <p>The loss measures the mistakes on the training pairs, so lower is better. If it keeps going down but the validation score does
+          not move, the model is starting to memorize, and more epochs would not help. These scores are for single sentences. The
+          score of the whole system is below.</p>
+      </aside>
+      <p className="small">
+        Labels of the training pairs: {counts.SUPPORTS.toLocaleString("en")} supported, {counts.REFUTES.toLocaleString("en")} refuted,{" "}
+        {counts.NOT_ENOUGH_INFO.toLocaleString("en")} neutral. The rare labels count more in the loss, to balance them.
+      </p>
+    </section>
+  );
+}
 
 function Retrieval({ data, name }) {
   if (!data) return <section className="block"><h2>Does the search find the evidence?</h2><Pending what="Search results are" command="make retrieval" /></section>;
@@ -196,7 +260,17 @@ function Verification({ data, name, significance, dataset }) {
   );
 }
 
+const VALUES = {
+  max: "the most convincing sentence decides", mean: "average of the sentences", vote: "one sentence, one vote",
+  learned: "small trained model", sentence: "one sentence", passage: "the whole document",
+  retrieved: "found by our search", oracle: "correct documents given", None: "all",
+};
+
 function Ablations({ data }) {
+  // A choice that changes nothing is not shown (Climate-FEVER documents have only one sentence).
+  const varies = (values) => new Set(Object.values(values).map((r) => r.test_macro_f1)).size > 1;
+  const axes = Object.entries(data ?? {}).filter(([, values]) => varies(values));
+  const same = Object.entries(data ?? {}).filter(([, values]) => !varies(values)).map(([axis]) => AXES[axis] ?? axis);
   return (
     <section className="block">
       <h2>What matters in the system?</h2>
@@ -205,21 +279,56 @@ function Ablations({ data }) {
           <p>We change one choice at a time and keep the rest fixed. We choose with the validation score, the test score is only a check.</p>
           <div className="scroll"><table>
             <thead><tr><th scope="col">Choice</th><th scope="col">Value</th><th scope="col">Macro-F1, validation</th><th scope="col">Macro-F1, test</th></tr></thead>
-            {Object.entries(data).map(([axis, values]) => (
+            {axes.map(([axis, values]) => (
               <tbody key={axis}>{Object.entries(values).map(([value, r], i, all) => (
                 <tr key={value}>{i === 0 && <th scope="rowgroup" rowSpan={all.length}>{AXES[axis] ?? axis}</th>}
-                  <td>{axis === "retrieval" ? RETRIEVERS[value] ?? value : value === "None" ? "all" : value}</td>
+                  <td>{RETRIEVERS[value] ?? VALUES[value] ?? value}</td>
                   <td>{f3(r.val_macro_f1)}</td><td>{f3(r.test_macro_f1)}</td></tr>
               ))}</tbody>
             ))}
           </table></div>
+          {same.length > 0 && <p className="small">Not shown because it changes nothing here: {same.join(", ").toLowerCase()}. In this dataset a document is a single sentence.</p>}
         </>
       )}
     </section>
   );
 }
 
-function Errors({ data }) {
+const MISTAKES = {
+  scifact: [
+    { claim: "Statins increase blood cholesterol.", gold: "not enough evidence", answer: "refuted",
+      why: "The sentence it used talks about effects of statins that do not depend on cholesterol. It does not say if cholesterol goes up or down, but the system decided anyway." },
+    { claim: "Macrolides have no protective effect against myocardial infarction.", gold: "supported", answer: "refuted",
+      why: "It used a sentence about another drug, abciximab, that has an effect. The topic is close, but it is not the same medicine." },
+    { claim: "NR5A2 does not play a role in development of endometrial tissues.", gold: "refuted", answer: "not enough evidence",
+      why: "It read the correct abstract, but this abstract calls the protein Lrh-1, which is another name of NR5A2. The system did not make the link." },
+  ],
+  climate_fever: [
+    { claim: "The contribution of waste heat to the global climate is 0.028 W/m2.", gold: "supported", answer: "refuted",
+      why: "It also read the correct sentence, but another one convinced it more. That one gives 15 to 50 W/m2, for cities and not for the whole planet." },
+    { claim: "Volcanoes Melting West Antarctic Glaciers, Not Global Warming", gold: "supported", answer: "refuted",
+      why: "The search did not find the sentences of the annotators. It found one that says global warming melts the ice, which contradicts the claim." },
+    { claim: "There is no statistical evidence that global warming is intensifying[…] floods", gold: "not enough evidence", answer: "refuted",
+      why: "It used a sentence that links global warming to more heavy rain and coastal flooding. It looks like a good reason to refute the claim, so here the annotators may be too strict." },
+  ],
+};
+
+/* Is the model right as often as its confidence says? */
+function Calibration({ data }) {
+  const top = data?.find((c) => c.bin === "0.8-1.0");
+  if (!top) return null;
+  return (
+    <aside className="how">
+      <h3>It is too sure of itself</h3>
+      <p>
+        On {top.n} claims the system is more than 80% confident, with an average of {percent(top.mean_confidence)}. It is right
+        on {percent(top.accuracy)} of them. So a high percentage in the demo is not a guarantee.
+      </p>
+    </aside>
+  );
+}
+
+function Errors({ data, dataset }) {
   return (
     <section className="block">
       <h2>Where does it fail?</h2>
@@ -236,6 +345,17 @@ function Errors({ data }) {
               );
             })}
           </dl>
+          <Calibration data={data.calibration} />
+          <h3>Three mistakes, explained</h3>
+          <div className="mistakes">
+            {MISTAKES[dataset].map((m) => (
+              <article key={m.claim}>
+                <p className="claim-read">{m.claim}</p>
+                <p className="small">Correct answer: {m.gold}. Answer of the system: {m.answer}.</p>
+                <p>{m.why}</p>
+              </article>
+            ))}
+          </div>
         </>
       )}
     </section>

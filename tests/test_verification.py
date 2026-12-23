@@ -268,3 +268,13 @@ def test_cached_nli_refuses_nan(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="NaN"):
         CachedNLI(Broken(), tmp_path / "cache.jsonl").predict_proba([("a", "b")])
     assert not (tmp_path / "cache.jsonl").exists()
+
+
+def test_mean_threshold_can_be_low() -> None:
+    """One convincing sentence among many neutral ones gives a low average."""
+    neutral = [[0.02, 0.02, 0.96]] * 9
+    probs = [np.array([[0.95, 0.03, 0.02]] + neutral), np.array([[0.03, 0.95, 0.02]] + neutral),
+             np.array(neutral)]
+    threshold, _ = tune_threshold(probs, [SUPPORTS, REFUTES, NEI], "mean")
+    assert threshold < 0.3
+    assert [aggregate(p, "mean", threshold)[0] for p in probs] == [SUPPORTS, REFUTES, NEI]

@@ -1,0 +1,122 @@
+{
+ "bm25": {
+  "n_evaluated": 188,
+  "precision@1": 0.7128,
+  "recall@1": 0.6964,
+  "hit@1": 0.7128,
+  "precision@5": 0.183,
+  "recall@5": 0.8621,
+  "hit@5": 0.8777,
+  "precision@10": 0.0979,
+  "recall@10": 0.9122,
+  "hit@10": 0.9255,
+  "precision@20": 0.0513,
+  "recall@20": 0.9479,
+  "hit@20": 0.9628,
+  "precision@50": 0.0209,
+  "recall@50": 0.9513,
+  "hit@50": 0.9628,
+  "mrr": 0.7893,
+  "mrr_ci95": [
+   0.7403,
+   0.8398
+  ],
+  "seconds_all_splits": 4.14
+ },
+ "dense": {
+  "n_evaluated": 188,
+  "precision@1": 0.6277,
+  "recall@1": 0.6126,
+  "hit@1": 0.6277,
+  "precision@5": 0.1872,
+  "recall@5": 0.8685,
+  "hit@5": 0.8777,
+  "precision@10": 0.1,
+  "recall@10": 0.9117,
+  "hit@10": 0.9202,
+  "precision@20": 0.0524,
+  "recall@20": 0.9516,
+  "hit@20": 0.9574,
+  "precision@50": 0.0216,
+  "recall@50": 0.9793,
+  "hit@50": 0.984,
+  "mrr": 0.7353,
+  "mrr_ci95": [
+   0.6822,
+   0.7861
+  ],
+  "seconds_all_splits": 0.6
+ },
+ "hybrid_wsum": {
+  "n_evaluated": 188,
+  "precision@1": 0.7606,
+  "recall@1": 0.7402,
+  "hit@1": 0.7606,
+  "precision@5": 0.1936,
+  "recall@5": 0.9062,
+  "hit@5": 0.9202,
+  "precision@10": 0.1053,
+  "recall@10": 0.9596,
+  "hit@10": 0.9681,
+  "precision@20": 0.0537,
+  "recall@20": 0.9739,
+  "hit@20": 0.9787,
+  "precision@50": 0.0219,
+  "recall@50": 0.9926,
+  "hit@50": 0.9947,
+  "mrr": 0.8379,
+  "mrr_ci95": [
+   0.7937,
+   0.8817
+  ],
+  "seconds_all_splits": 0.0
+ },
+ "hybrid_rrf": {
+  "n_evaluated": 188,
+  "precision@1": 0.7394,
+  "recall@1": 0.7243,
+  "hit@1": 0.7394,
+  "precision@5": 0.1936,
+  "recall@5": 0.9009,
+  "hit@5": 0.9202,
+  "precision@10": 0.1037,
+  "recall@10": 0.95,
+  "hit@10": 0.9628,
+  "precision@20": 0.0527,
+  "recall@20": 0.958,
+  "hit@20": 0.9681,
+  "precision@50": 0.0219,
+  "recall@50": 0.9883,
+  "hit@50": 0.9894,
+  "mrr": 0.8193,
+  "mrr_ci95": [
+   0.7732,
+   0.8654
+  ],
+  "seconds_all_splits": 0.0
+ },
+ "rerank": {
+  "n_evaluated": 188,
+  "precision@1": 0.7872,
+  "recall@1": 0.7655,
+  "hit@1": 0.7872,
+  "precision@5": 0.1989,
+  "recall@5": 0.9284,
+  "hit@5": 0.9468,
+  "precision@10": 0.1048,
+  "recall@10": 0.9605,
+  "hit@10": 0.9681,
+  "precision@20": 0.0537,
+  "recall@20": 0.9759,
+  "hit@20": 0.9787,
+  "precision@50": 0.0219,
+  "recall@50": 0.9883,
+  "hit@50": 0.9894,
+  "mrr": 0.8537,
+  "mrr_ci95": [
+   0.8107,
+   0.8937
+  ],
+  "seconds_all_splits": 110.69
+ }
+}

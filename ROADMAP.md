@@ -16,13 +16,13 @@ Team: Oscar, Louis · Hardware: local 12 GB GPU
 | 0 | **Setup** ✅ | Topic chosen, repo, mail to professor, datasets downloaded | done | – |
 | 1 | **Data exploration and preprocessing** ✅ | Unified data format, fixed splits, statistics notebook | 2 sessions | Implementation, Report |
 | 2 | **Retrieval baselines** ✅ | BM25 index, Recall@k / MRR on both datasets | 2 sessions | Experimentation |
-| 3 | **Advanced retrieval** 🧪 *code ready, to run* | Dense bi-encoder, hybrid fusion, cross-encoder re-ranking | 3 sessions | Experimentation |
-| 4 | **Claim verification** 🧪 *code ready, to run* | Zero-shot NLI baseline, fine-tuned verifier, evidence aggregation | 3-4 sessions | Implementation |
-| 5 | **End-to-end evaluation** 🧪 *code ready, to run* | Full pipeline metrics, confidence intervals, paired tests | 1-2 sessions | Experimentation |
-| 6 | **Ablations and tuning** 🧪 *code ready, to run* | 3+ ablations, hyperparameter study | 2 sessions | Experimentation (28 pts with 5) |
-| 7 | **Error analysis** 🧪 *code ready, manual part to do* | 100+ categorised errors, quantitative and qualitative analysis | 2 sessions | Error analysis (15 pts) |
+| 3 | **Advanced retrieval** ✅ | Dense bi-encoder, hybrid fusion, cross-encoder re-ranking | 3 sessions | Experimentation |
+| 4 | **Claim verification** ✅ | Zero-shot NLI baseline, fine-tuned verifier, evidence aggregation | 3-4 sessions | Implementation |
+| 5 | **End-to-end evaluation** ✅ | Full pipeline metrics, confidence intervals, paired tests | 1-2 sessions | Experimentation |
+| 6 | **Ablations and tuning** ✅ | 3+ ablations, hyperparameter study | 2 sessions | Experimentation (28 pts with 5) |
+| 7 | **Error analysis** 🧪 *manual categories to fill* | 100+ categorised errors, quantitative and qualitative analysis | 2 sessions | Error analysis (15 pts) |
 | 8 | **Demo, Docker, tests** ✅ *(Docker image to build once)* | Gradio app, Dockerfile, unit tests | 2-3 sessions | Demo (10), Docker (5), Docs (5) |
-| 9 | **Report and video** | PDF report (5-10 pages, 10+ papers), 10-15 min video | 3-4 sessions | Report (15), Presentation |
+| 9 | **Report and video** ⬅ *next* | PDF report (5-10 pages, 10+ papers), 10-15 min video | 3-4 sessions | Report (15), Presentation |
 | 10 | **Final check and submission** | Clean repo, fresh-clone test, email to the professor | 1 session | everything |
 
 **Rule for every phase:** start simple, get a working baseline first, improve second. Every
