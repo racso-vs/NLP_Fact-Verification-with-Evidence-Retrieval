@@ -243,7 +243,7 @@ make train-lora    # optional: LoRA variant, configs/verifier_lora.yaml
 
 The best epoch (macro-F1 on the validation pairs) is saved in
 `models/checkpoints/<run_name>/` (not in git) and the training log in
-`results/training/<run_name>.json`. Default settings: 3 epochs, batch size 16, learning rate
+`results/training/<run_name>.json`. Default settings: 3 epochs, 16 pairs per update (4 x 4 accumulated), learning rate
 2e-5 with linear warmup, max length 256, class weights in the loss, bf16/fp16 on GPU.
 
 **Hyperparameter tuning.** The weight of the hybrid fusion, the aggregation thresholds and the
@@ -342,15 +342,30 @@ the zero-shot model otherwise; settings are in `configs/demo.yaml`.
 
 ---
 
+**Website.** `make web` builds the React front end (`web/`) and starts the Python API
+(`server/api.py`) on `http://localhost:8000`. It needs Node 22. The page *Data and results*
+reads the files of `results/`, so it shows new experiments without any change in the code.
+For development, run `python -m server.api` and `make web-dev` in two terminals.
+
 ## 9. Docker
 
 ```bash
 docker build -t fact-verification .
-docker run -p 7860:7860 fact-verification
+docker run --rm -p 8080:8080 fact-verification
 ```
 
-The demo is then available at `http://localhost:7860`. For GPU inference, add
-`--gpus all` (requires the NVIDIA Container Toolkit).
+The website is then available at `http://localhost:8080` (CPU image).
+
+**Google Cloud Run.** With `gcloud` installed and a project with billing enabled:
+
+```bash
+gcloud auth login
+gcloud config set project <your-project-id>
+make deploy        # REGION=europe-west1 by default
+```
+
+The service stops when nobody uses it, so the first visit after a pause is slower. It is
+limited to one instance to keep the cost under control.
 
 ---
 
@@ -359,6 +374,8 @@ The demo is then available at `http://localhost:7860`. For GPU inference, add
 ```
 .
 ├── app.py                        # Gradio demo (phase 8)
+├── server/api.py                 # Python API of the website
+├── web/                          # website: React + Vite
 ├── Dockerfile, .dockerignore     # CPU image of the demo
 ├── Makefile                      # one command per phase (make help)
 ├── configs/                      # one YAML file per experiment, all with seed 42

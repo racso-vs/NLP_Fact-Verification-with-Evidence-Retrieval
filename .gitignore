@@ -20,6 +20,11 @@ results/*/predictions/
 results/*/cache/
 results/cache/
 
+# Website
+web/node_modules/
+web/dist/
+experiments.log
+
 # Models and caches
 models/checkpoints/
 *.pt

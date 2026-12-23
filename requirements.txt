@@ -16,5 +16,8 @@ sentencepiece
 protobuf
 # demo and dev
 gradio
+fastapi
+uvicorn
+httpx
 pytest
 ipykernel

@@ -1,0 +1,19 @@
+# Files not sent to Google Cloud by `make deploy`. Without this file gcloud would follow
+# .gitignore, and leave out the trained model and the processed data that the website needs.
+.git
+.venv
+__pycache__
+.pytest_cache
+.ipynb_checkpoints
+.DS_Store
+experiments.log
+data/raw/
+results/cache
+results/*/cache
+results/*/runs
+results/*/predictions
+models/checkpoints/*/adapter
+models/checkpoints/*-lora
+notebooks
+web/node_modules
+web/dist

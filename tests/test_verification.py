@@ -234,3 +234,37 @@ def test_build_units_keeps_required_gold_sentences() -> None:
                          required_sentences=gold_sentences(claim))
     assert [u["sent_ids"][0] for u in oracle] == [0, 1, 3]   # gold kept, text order
     assert gold_sentences({"evidence": []}) == {}
+
+
+def test_training_from_a_float16_checkpoint(tiny_models: dict[str, str], processed_dir: Path,
+                                            tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The real base model is stored in float16, and training in float16 gives NaN weights."""
+    import torch
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+    import src.train_verifier as tv
+    from src.verification import NLIModel
+
+    half = tmp_path / "half"
+    AutoModelForSequenceClassification.from_pretrained(tiny_models["nli"]).half().save_pretrained(half)
+    AutoTokenizer.from_pretrained(tiny_models["nli"]).save_pretrained(half)
+    monkeypatch.setattr(tv, "ROOT", tmp_path)
+    log = tv.train({"seed": 1, "device": "cpu", "run_name": "half", "base_model": str(half),
+                    "train_datasets": ["tiny"], "training": {"epochs": 1, "batch_size": 4,
+                                                             "max_length": 32}}, processed_dir)
+    assert np.isfinite(log["history"][0]["train_loss"])
+    nli = NLIModel(str(tmp_path / "models" / "checkpoints" / "half"), device="cpu", max_length=32)
+    assert next(nli.model.parameters()).dtype == torch.float32
+    assert np.isfinite(nli.predict_proba([("polar bears", "sea ice")])).all()
+
+
+def test_cached_nli_refuses_nan(tmp_path: Path) -> None:
+    class Broken:
+        name = "broken"
+
+        def predict_proba(self, pairs):  # type: ignore[no-untyped-def]
+            return np.full((len(pairs), 3), np.nan)
+
+    with pytest.raises(ValueError, match="NaN"):
+        CachedNLI(Broken(), tmp_path / "cache.jsonl").predict_proba([("a", "b")])
+    assert not (tmp_path / "cache.jsonl").exists()

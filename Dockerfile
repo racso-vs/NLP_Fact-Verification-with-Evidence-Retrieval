@@ -1,20 +1,24 @@
-# Gradio demo of the fact-verification pipeline (CPU image).
+# Website of the fact-verification project (React front end + Python API, CPU image).
 #
 #   docker build -t fact-verification .
-#   docker run -p 7860:7860 fact-verification        # then open http://localhost:7860
+#   docker run --rm -p 8080:8080 fact-verification      # then open http://localhost:8080
 #
-# The build downloads the datasets and the demo models once (it needs internet). If
-# models/checkpoints/deberta-v3-base-verifier exists in the folder (after `make train`), it
-# is copied into the image and the demo uses it; otherwise it uses the zero-shot model.
-FROM python:3.11-slim
+# The verifier is models/checkpoints/deberta-v3-base-verifier if it is in the folder (after
+# `make train`), otherwise the zero-shot model is downloaded during the build.
+FROM node:22-slim AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/ .
+RUN npm run build
 
+FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     HF_HOME=/app/.cache/huggingface \
-    GRADIO_SERVER_NAME=0.0.0.0 \
-    GRADIO_SERVER_PORT=7860
-
+    HOST=0.0.0.0 \
+    PORT=8080
 WORKDIR /app
 
 # CPU-only torch first (much smaller than the default CUDA build), then the other packages.
@@ -23,11 +27,14 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 COPY . .
+COPY --from=web /web/dist web/dist
 
-# Data: download and preprocess (the processed files are not in git).
-RUN python data/scripts/download_data.py && python -m src.preprocessing
-# Models used by the demo, stored in the image so the container starts without downloads.
+# The processed data is copied from the folder when it exists (fresh clone: download it).
+RUN if [ ! -f data/processed/scifact/corpus.jsonl ] || [ ! -f data/processed/climate_fever/corpus.jsonl ]; then \
+      python data/scripts/download_data.py && python -m src.preprocessing; fi
+# Models stored in the image, so the container starts without any download.
 RUN python -m src.download_models --only demo
+ENV HF_HUB_OFFLINE=1
 
-EXPOSE 7860
-CMD ["python", "app.py"]
+EXPOSE 8080
+CMD ["python", "-m", "server.api"]

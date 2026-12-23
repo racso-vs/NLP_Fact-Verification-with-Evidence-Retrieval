@@ -18,7 +18,8 @@ def models_in_configs(only_demo: bool = False) -> dict[str, str]:
     found: dict[str, str] = {}
     if only_demo:
         demo = load_config(ROOT / "configs" / "demo.yaml")
-        found[demo["fallback_model"]] = "nli"
+        if not (ROOT / demo["model"]).exists():  # the fine-tuned checkpoint replaces it
+            found[demo["fallback_model"]] = "nli"
         if demo.get("rerank_model"):
             found[demo["rerank_model"]] = "cross_encoder"
         return found

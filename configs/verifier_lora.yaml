@@ -20,13 +20,13 @@ negatives:
 
 training:
   epochs: 3
-  batch_size: 16
-  grad_accum: 1
+  batch_size: 4                       # 4 x 4 accumulated = 16 per update; fits in the 18 GB
+  grad_accum: 4                       # of a MacBook. On a 12 GB CUDA card, 16 x 1 is faster.
   lr: 2.0e-4                          # LoRA usually needs a larger learning rate
   weight_decay: 0.01
   warmup_ratio: 0.1
   max_length: 256
-  eval_batch_size: 64
+  eval_batch_size: 16
   fp16: true
   class_weights: true
 
